@@ -42,20 +42,24 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF0A84FF),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF003366),
-    secondary = Color(0xFF7D7AFF),
-    secondaryContainer = Color(0xFF2B2B5C),
-    tertiary = Color(0xFF40C8E0),
-    background = Color(0xFF000000),
-    surface = Color(0xFF1C1C1E),
-    surfaceVariant = Color(0xFF2C2C2E),
-    onBackground = Color.White,
-    onSurface = Color.White,
-    onSurfaceVariant = Color(0xFF98989F),
-    outline = Color(0xFF3C3C43),
-    error = Color(0xFFFF453A)
+    primary = Color(0xFF6BA9FF),
+    onPrimary = Color(0xFF04121F),
+    primaryContainer = Color(0xFF1B3A63),
+    onPrimaryContainer = Color(0xFFD6E6FF),
+    secondary = Color(0xFF9E9BFF),
+    secondaryContainer = Color(0xFF2B2B55),
+    onSecondaryContainer = Color(0xFFE3E2FF),
+    tertiary = Color(0xFF5FD3E8),
+    // 深空蓝黑：与 auraBackground 渐变同色系，避免纯黑死板
+    background = Color(0xFF0B1020),
+    surface = Color(0xFF141B30),
+    surfaceVariant = Color(0xFF222A44),
+    onBackground = Color(0xFFF1F4FB),
+    onSurface = Color(0xFFE8ECF6),
+    onSurfaceVariant = Color(0xFF98A2C0),
+    outline = Color(0xFF39415E),
+    outlineVariant = Color(0xFF262E48),
+    error = Color(0xFFFF6B63)
 )
 
 @Composable

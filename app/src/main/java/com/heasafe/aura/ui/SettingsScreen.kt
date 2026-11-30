@@ -1,5 +1,6 @@
 package com.heasafe.aura.ui
 
+import com.heasafe.aura.ui.components.AuraIcons
 import com.heasafe.aura.ui.components.glassCard
 
 import androidx.compose.foundation.background
@@ -17,13 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.List
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -67,13 +61,12 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 120.dp)
     ) {
-        Text("设置", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
         Text("按你的习惯调整 Aura", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(22.dp))
 
         SectionLabel("隐私与安全")
         Group {
-            ToggleRow("仅 HTTPS", "拦截明文 http 请求，强制加密连接", settings.strictHttps, { viewModel.setSetting(SettingsKeys.STRICT_HTTPS, it) }, Icons.Rounded.Security)
+            ToggleRow("仅 HTTPS", "拦截明文 http 请求，强制加密连接", settings.strictHttps, { viewModel.setSetting(SettingsKeys.STRICT_HTTPS, it) }, AuraIcons.Shield)
             Divider()
             ToggleRow("防指纹跟踪", "收敛硬件/Canvas/WebGL 指纹，降低可识别性", settings.antiFingerprint, { viewModel.setSetting(SettingsKeys.ANTI_FP, it) })
         }
@@ -106,7 +99,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(28.dp))
         SectionLabel("视觉与浏览")
         Group {
-            ToggleRow("画质增强", "提升对比度、饱和度与清晰度", settings.enhance, { viewModel.setSetting(SettingsKeys.ENHANCE, it) }, Icons.Rounded.AutoAwesome)
+            ToggleRow("画质增强", "提升对比度、饱和度与清晰度", settings.enhance, { viewModel.setSetting(SettingsKeys.ENHANCE, it) }, AuraIcons.Sparkles)
             Divider()
             ToggleRow("自动隐藏工具栏", "向下滚动时收起顶部工具层，向上滚动恢复", settings.autoHideChrome, { viewModel.setSetting(SettingsKeys.AUTO_HIDE, it) })
         }
@@ -114,11 +107,11 @@ fun SettingsScreen(
         Spacer(Modifier.height(28.dp))
         SectionLabel("通用")
         Group {
-            ActionRow("检查更新", "当前版本 ${BuildConfig.VERSION_NAME}", Icons.Rounded.Refresh) { viewModel.checkUpdate(manual = true) }
+            ActionRow("检查更新", "当前版本 ${BuildConfig.VERSION_NAME}", AuraIcons.Refresh) { viewModel.checkUpdate(manual = true) }
             Divider()
-            ActionRow("查看日志", "安全拦截与防护事件记录", Icons.Rounded.List, onOpenLogs)
+            ActionRow("查看日志", "安全拦截与防护事件记录", AuraIcons.List, onOpenLogs)
             Divider()
-            ActionRow("广告位订阅", "导入 gkd 式 CSS 选择器规则（https）", Icons.Rounded.Block) { showSubDialog = true }
+            ActionRow("广告位订阅", "导入 gkd 式 CSS 选择器规则（https）", AuraIcons.Block) { showSubDialog = true }
         }
 
         Spacer(Modifier.height(28.dp))
@@ -168,7 +161,7 @@ private fun ActionRow(title: String, subtitle: String, icon: ImageVector, onClic
             Text(title, fontWeight = FontWeight.Medium, fontSize = 15.sp)
             Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+        Icon(AuraIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
     }
 }
 

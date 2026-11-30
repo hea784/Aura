@@ -78,8 +78,10 @@ fun Modifier.liquidGlass(shape: Shape = CircleShape): Modifier {
 fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
     // 用 colorScheme 背景亮度判断深浅，避免 isSystemInDarkTheme 不跟随应用内主题
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val body = if (dark) Color(0xFF1A2240).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.46f)
-    val edge = if (dark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.9f)
+    // 深色用主题 surface 的蓝黑底，浅色保持纯白磨砂
+    val body = if (dark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
+    else Color.White.copy(alpha = 0.46f)
+    val edge = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f)
     return this
         .clip(shape)
         .background(body)
@@ -91,7 +93,7 @@ fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
 @Composable
 fun Modifier.hazeGlass(state: HazeState, shape: Shape = CircleShape): Modifier {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val base = if (dark) Color(0xFF1C1C1E) else Color.White
+    val base = if (dark) MaterialTheme.colorScheme.surface else Color.White
     val edge = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f)
     return this
         // 柔和投影增强轮廓（浅色背景上玻璃边界更清晰）

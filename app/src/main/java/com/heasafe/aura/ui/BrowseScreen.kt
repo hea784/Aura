@@ -28,15 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +52,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.heasafe.aura.core.VisualEnhancement
 import com.heasafe.aura.security.SecureWebView
+import com.heasafe.aura.ui.components.AuraIcons
 import com.heasafe.aura.ui.components.LiquidIconButton
 import com.heasafe.aura.ui.components.SegmentedControl
 import com.heasafe.aura.ui.components.liquidGlass
@@ -193,7 +185,7 @@ fun BrowseScreen(
                 .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 20.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassCircleButton(icon = Icons.AutoMirrored.Rounded.ArrowBack) { onClose() }
+                GlassCircleButton(icon = AuraIcons.ChevronLeft) { onClose() }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(siteTitle, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
@@ -202,13 +194,13 @@ fun BrowseScreen(
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
                     )
                 }
-                GlassCircleButton(icon = Icons.Rounded.Security, tint = AuraGreen) { showSecurityPanel = true }
+                GlassCircleButton(icon = AuraIcons.Shield, tint = AuraGreen) { showSecurityPanel = true }
                 Spacer(Modifier.width(6.dp))
-                GlassCircleButton(icon = Icons.Rounded.AutoAwesome, tint = if (enhancement.enabled) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant) {
+                GlassCircleButton(icon = AuraIcons.Sparkles, tint = if (enhancement.enabled) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant) {
                     showEnhancePanel = !showEnhancePanel
                 }
                 Spacer(Modifier.width(6.dp))
-                GlassCircleButton(icon = Icons.Rounded.KeyboardArrowUp) { chromeVisible = false }
+                GlassCircleButton(icon = AuraIcons.ChevronUp) { chromeVisible = false }
             }
             Spacer(Modifier.height(10.dp))
             // 视频模式切换
@@ -242,7 +234,7 @@ fun BrowseScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Rounded.VideoSettings, contentDescription = null,
+                        AuraIcons.Video, contentDescription = null,
                         tint = com.heasafe.aura.ui.theme.AuraBlue, modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -260,7 +252,7 @@ fun BrowseScreen(
             modifier = Modifier.align(Alignment.TopEnd)
         ) {
             Box(Modifier.padding(end = 12.dp, top = 12.dp)) {
-                GlassCircleButton(icon = Icons.Rounded.KeyboardArrowDown) { chromeVisible = true }
+                GlassCircleButton(icon = AuraIcons.ChevronDown) { chromeVisible = true }
             }
         }
 
@@ -336,7 +328,7 @@ private fun BoxScope.BlockedToast(reason: String, onDismiss: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Security, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(AuraIcons.Shield, null, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(reason, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
@@ -355,11 +347,11 @@ private fun EnhancePanel(
             .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AutoAwesome, null, tint = AuraBlue)
+            Icon(AuraIcons.Sparkles, null, tint = AuraBlue)
             Spacer(Modifier.width(10.dp))
             Text("画质增强", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, null) }
+            IconButton(onClick = onClose) { Icon(AuraIcons.Close, null) }
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -405,11 +397,11 @@ private fun SecurityPanel(
                 .padding(20.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Security, null, tint = AuraGreen)
+                Icon(AuraIcons.Shield, null, tint = AuraGreen)
                 Spacer(Modifier.width(10.dp))
                 Text("安全防护", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, null) }
+                IconButton(onClick = onClose) { Icon(AuraIcons.Close, null) }
             }
             Spacer(Modifier.height(8.dp))
             Text(

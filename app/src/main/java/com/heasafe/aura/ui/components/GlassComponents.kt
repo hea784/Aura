@@ -104,7 +104,8 @@ fun IOSSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = if (checked) Color(0xFF34C759) else Color(0xFFE5E5EA)
+    // 关闭态轨道跟随主题（深色下用 surfaceVariant，避免浅灰在蓝黑底上刺眼）
+    val trackColor = if (checked) Color(0xFF34C759) else MaterialTheme.colorScheme.surfaceVariant
     Box(
         modifier = modifier
             .size(width = 51.dp, height = 31.dp)

@@ -30,12 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -52,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.heasafe.aura.data.SavedSite
+import com.heasafe.aura.ui.components.AuraIcons
 import com.heasafe.aura.ui.components.LiquidIconButton
 import com.heasafe.aura.ui.components.SegmentedControl
 import com.heasafe.aura.ui.components.glassCard
@@ -91,20 +87,9 @@ fun LibraryScreen(
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             item {
-                // 顶部：大标题 + 副标题，克制排版
-                Text(
-                    text = "Aura",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "安全上网空间",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(20.dp))
+                // 无大标题：TabBar 已标明位置，首屏直接给状态与列表
                 StatusBadge(siteCount = sites.size)
-                Spacer(Modifier.height(30.dp))
+                Spacer(Modifier.height(22.dp))
             }
 
             item {
@@ -136,7 +121,7 @@ fun LibraryScreen(
                 .padding(end = 20.dp, bottom = 108.dp)
         ) {
             LiquidIconButton(
-                icon = Icons.Rounded.Add, contentDescription = "添加网站",
+                icon = AuraIcons.Plus, contentDescription = "添加网站",
                 tint = Color.White, onClick = { showAddDialog = true },
                 size = 60.dp, solidColor = AuraBlue
             )
@@ -244,42 +229,66 @@ private fun SiteRow(
             .combinedClickable(onClick = onOpen, onLongClick = { expanded = true })
     ) {
         Row(
-            Modifier.padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 12.dp),
+            Modifier.padding(start = 16.dp, top = 11.dp, end = 4.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 字母图标：柔和渐变
+            // 站点图标：36dp 圆角方块，渐变底 + 内高光，收敛视觉重量
             Box(
                 Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(26.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(
                         androidx.compose.ui.graphics.Brush.linearGradient(
                             listOf(AuraBlue, AuraIndigo)
                         )
-                    ),
+                    )
+                    .drawBehind {
+                        // 顶部高光：玻璃质感
+                        drawRect(
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
+                                startY = 0f, endY = size.height * 0.6f
+                            )
+                        )
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                Text(site.title.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(
+                    site.title.take(1).uppercase(),
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(site.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
-                Text(site.host, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Spacer(Modifier.height(2.dp))
-                Text(date, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                Text(site.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+                Spacer(Modifier.height(1.dp))
+                Text(site.host, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    date, fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
             }
+            // 行内操作：裸图标（无玻璃底），触摸区仍是 44dp
             LiquidIconButton(
-                icon = Icons.Rounded.Favorite, contentDescription = "收藏",
-                tint = if (site.favorite) Color(0xFFFF3B30) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                onClick = onFavorite, size = 48.dp
+                icon = AuraIcons.Star, contentDescription = "收藏",
+                tint = if (site.favorite) Color(0xFFFF3B30)
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                onClick = onFavorite, size = 44.dp, bare = true, iconSize = 20.dp
             )
-            Spacer(Modifier.width(2.dp))
             LiquidIconButton(
-                icon = Icons.Rounded.Delete, contentDescription = "删除",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = onDelete, size = 48.dp
+                icon = AuraIcons.Trash, contentDescription = "删除",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                onClick = onDelete, size = 44.dp, bare = true, iconSize = 19.dp
             )
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+            Icon(
+                AuraIcons.ChevronRight, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(Modifier.width(6.dp))
         }
 
         AnimatedVisibility(
@@ -319,7 +328,7 @@ private fun EmptyState(onAdd: () -> Unit) {
                 .background(AuraGreen.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Link, null, tint = AuraGreen, modifier = Modifier.size(24.dp))
+            Icon(AuraIcons.Link, null, tint = AuraGreen, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(14.dp))
         Text("还没有网站", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -350,7 +359,7 @@ private fun AddSiteDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
                     placeholder = { Text("example.com") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    leadingIcon = { Icon(Icons.Rounded.Link, null) },
+                    leadingIcon = { Icon(AuraIcons.Link, null) },
                     shape = RoundedCornerShape(28.dp),
                     modifier = Modifier.fillMaxWidth()
                 )

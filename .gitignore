@@ -6,5 +6,6 @@ app/build/
 *.iml
 .DS_Store
 .mimosa/
+_shots/
 keystore/
 signing.properties

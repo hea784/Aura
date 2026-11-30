@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -32,10 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -65,12 +64,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.rememberHazeState
+import com.heasafe.aura.ui.components.AuraIcons
 import com.heasafe.aura.ui.components.LiquidPressSurface
 import com.heasafe.aura.ui.components.hazeGlass
 import com.heasafe.aura.ui.components.liquidGlass
 import com.heasafe.aura.ui.theme.AuraTheme
-import com.heasafe.aura.ui.theme.AuraBlue
-import com.heasafe.aura.ui.theme.AuraGreen
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AuraViewModel by viewModels()
@@ -214,9 +212,9 @@ private fun GlassTabBar(
     modifier: Modifier = Modifier
 ) {
     val items = listOf(
-        Icons.Rounded.Apps to "空间",
-        Icons.Rounded.Security to "防护",
-        Icons.Rounded.Settings to "设置"
+        AuraIcons.Grid to "空间",
+        AuraIcons.Shield to "防护",
+        AuraIcons.Gear to "设置"
     )
     BoxWithConstraints(
         modifier
@@ -231,26 +229,38 @@ private fun GlassTabBar(
             animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
             label = "tab-indicator"
         )
-        // 玻璃胶囊高亮
+        // 液态水珠形变：切换瞬间横向拉伸再回弹（拉伸系数随滑动进度衰减）
+        val stretch = remember { Animatable(1f) }
+        LaunchedEffect(current) {
+            stretch.snapTo(1.34f)
+            stretch.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 210f))
+        }
+        // 玻璃胶囊高亮（水珠）
         Box(
             Modifier
                 .offset(x = indicatorOffset)
                 .width(tabWidth)
                 .fillMaxHeight()
                 .padding(horizontal = 14.dp, vertical = 9.dp)
+                .graphicsLayer {
+                    scaleX = stretch.value
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                }
                 .clip(RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
         )
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { index, (icon, label) ->
                 val selected = current == index
+                val selectedColor = MaterialTheme.colorScheme.primary
+                val idleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
                 val iconColor by animateColorAsState(
-                    targetValue = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    targetValue = if (selected) selectedColor else idleColor,
                     animationSpec = tween(220),
                     label = "icon-color"
                 )
                 val labelColor by animateColorAsState(
-                    targetValue = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    targetValue = if (selected) selectedColor else idleColor,
                     animationSpec = tween(220),
                     label = "label-color"
                 )

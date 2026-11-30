@@ -56,7 +56,9 @@ fun LiquidIconButton(
     size: Dp = 48.dp, // 满足 Android ≥48dp 触摸目标（ui-ux-pro-max 审查项）
     shape: Shape = CircleShape,
     reduceMotion: Boolean = false,
-    solidColor: Color? = null // 非空时用实心材质（主操作 FAB）
+    solidColor: Color? = null, // 非空时用实心材质（主操作 FAB）
+    bare: Boolean = false, // 无玻璃底：仅保留按压缩放与水珠涟漪（列表行内操作）
+    iconSize: Dp? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -87,19 +89,26 @@ fun LiquidIconButton(
             .size(size) // 视觉尺寸
             .scale(scale)
             .clip(shape)
-            .then(if (solidColor != null) Modifier.background(solidColor) else Modifier.liquidGlass(shape))
+            .then(
+                when {
+                    solidColor != null -> Modifier.background(solidColor)
+                    bare -> Modifier
+                    else -> Modifier.liquidGlass(shape)
+                }
+            )
             .drawBehind {
                 val p = ripple.value
                 if (p > 0f) {
-                    // 水珠涟漪：白色半透明圆环从中心扩散
+                    // 水珠涟漪：从中心扩散的圆环；无底形态用图标色，避免浅色背景上白色不可见
+                    val core = if (bare) tint else Color.White
                     val r = this.size.minDimension * p * 0.55f
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.28f * (1f - p)),
+                        color = core.copy(alpha = 0.22f * (1f - p)),
                         radius = r,
                         center = Offset(this.size.width / 2f, this.size.height / 2f)
                     )
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.5f * (1f - p)),
+                        color = core.copy(alpha = 0.38f * (1f - p)),
                         radius = r * 0.6f,
                         center = Offset(this.size.width / 2f, this.size.height / 2f)
                     )
@@ -114,7 +123,7 @@ fun LiquidIconButton(
     ) {
         androidx.compose.material3.Icon(
             imageVector = icon, contentDescription = contentDescription,
-            tint = tint, modifier = Modifier.size((size.value * 0.5f).dp)
+            tint = tint, modifier = Modifier.size(iconSize ?: (size.value * 0.5f).dp)
         )
     }
 }

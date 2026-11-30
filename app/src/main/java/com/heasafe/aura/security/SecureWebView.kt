@@ -50,11 +50,15 @@ class SecureWebView(
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentHost: String = ""
+    // 必须声明在 init 之前：Kotlin 按文本顺序初始化，放在 init 之后会把 init 里置的 true 覆盖回 false
+    private var cosmeticRegistered = false
+    private var adCleanerRegistered = false
 
     init {
         TrackerBlocklist.load(context)
         applyHardening()
         registerCosmetic()
+        registerAdCleaner()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -111,7 +115,8 @@ class SecureWebView(
                     return emptyResponse()
                 }
                 if (siteAllowed) return null
-                val tracker = TrackerBlocklist.shouldBlock(url)
+                // 带上当前站点 host：启发式只拦第三方，避免误伤站内 /ads/ 等自有路径
+                val tracker = TrackerBlocklist.shouldBlock(url, currentHost)
                 if (tracker != null) {
                     MainThread.run(mainHandler) {
                         securityLog.add(SecurityLog.Event.Type.TRACKER, "拦截跟踪/广告: $tracker")
@@ -127,6 +132,7 @@ class SecureWebView(
                 url?.let { onPageFinished(it) }
                 injectVideoProbe() // 页面就绪后探测站内视频，供自动模式判断
                 injectCosmeticFallback() // 不支持 document-start 时补注入 cosmetic
+                injectAdCleanerFallback() // 同上：补注入站内广告 DOM 清理
             }
 
             override fun onReceivedError(
@@ -333,8 +339,6 @@ class SecureWebView(
         }
     }
 
-    private var cosmeticRegistered = false
-
     /** 注册 cosmetic CSS（document-start 优先，避免广告位闪现）。 */
     private fun registerCosmetic() {
         MainThread.run(mainHandler) {
@@ -367,6 +371,34 @@ class SecureWebView(
         "(function(){var s=document.getElementById('aura-cosmetic');if(!s){s=document.createElement('style');" +
             "s.id='aura-cosmetic';(document.head||document.documentElement).appendChild(s);}" +
             "s.textContent=${JSONObject.quote(css)};})();"
+
+    /** 站内广告清理脚本：CSS 隐藏之外再做 DOM 结构清理（直投/内联 iframe/推广卡片）。 */
+    private fun registerAdCleaner() {
+        MainThread.run(mainHandler) {
+            try {
+                val js = webView.context.assets.open("ad_cleaner.js")
+                    .bufferedReader().use { it.readText() }
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    WebViewCompat.addDocumentStartJavaScript(webView, js, setOf("*"))
+                    adCleanerRegistered = true
+                }
+            } catch (e: Exception) {
+                securityLog.add(SecurityLog.Event.Type.OTHER, "广告清理脚本加载失败: ${e.message}")
+            }
+        }
+    }
+
+    /** 不支持 document-start 时，页面完成后注入广告清理脚本。 */
+    private fun injectAdCleanerFallback() {
+        if (adCleanerRegistered) return
+        MainThread.run(mainHandler) {
+            try {
+                val js = webView.context.assets.open("ad_cleaner.js")
+                    .bufferedReader().use { it.readText() }
+                webView.evaluateJavascript(js, null)
+            } catch (_: Exception) {}
+        }
+    }
 
     /** 短视频模式：注入滚动吸附与沉浸式样式（竖向 feed 观感）。 */
     fun enableShortVideoMode() {

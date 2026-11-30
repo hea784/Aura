@@ -16,10 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.List
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.heasafe.aura.ui.components.AuraIcons
 import com.heasafe.aura.ui.components.glassCard
 import com.heasafe.aura.ui.theme.AuraGreen
 
@@ -44,9 +41,8 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 120.dp)
     ) {
-        Text("防护", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
         Text("你的上网安全，时刻在线", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
         // 状态摘要行
         Row(
@@ -61,7 +57,7 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
                 Modifier.size(40.dp).clip(CircleShape).background(AuraGreen.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Check, null, tint = AuraGreen, modifier = Modifier.size(22.dp))
+                Icon(AuraIcons.Check, null, tint = AuraGreen, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -80,10 +76,10 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
                 .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.List, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(AuraIcons.List, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Text("查看完整日志", fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+            Icon(AuraIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
         }
 
         Spacer(Modifier.height(28.dp))

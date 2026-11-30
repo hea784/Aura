@@ -1,0 +1,153 @@
+# Aura 广告拦截补充规则集 v1
+# 格式：
+#   D <domain>            拦截该域及其全部子域
+#   P <domain>/<prefix>   仅拦截该域下指定路径前缀
+#   A <domain>            例外放行（优先级最高）
+# 定位：补主规则集（EasyList/EasyPrivacy/StevenBlack 合并）缺失的
+#       国内广告联盟、程序化投放、视频贴片、移动广告 SDK、统计探针。
+# 纪律：不整域拦短链/跳转站（会断掉用户正常打开），只拦投放与统计端点。
+
+# ---------- 国内广告联盟 / 程序化投放 ----------
+D pos.baidu.com
+D cpro.baidu.com
+D cbjs.baidu.com
+D dup.baidustatic.com
+D mobads.baidu.com
+D adm.baidu.com
+D eclick.baidu.com
+D tanx.com
+D alimama.com
+D gdt.qq.com
+D pgdt.gtimg.cn
+D mi.gdt.qq.com
+D v.gdt.qq.com
+D win.gdt.qq.com
+D adsame.com
+D allyes.com
+D ipinyou.com
+D mediav.com
+D miaozhen.com
+D admaster.com.cn
+D irs01.com
+D union.360.cn
+D munion.360.cn
+D s.union.360.cn
+D cm.allyes.com
+D click.simba.taobao.com
+D simba.taobao.com
+D re.taobao.com
+D atanx.alicdn.com
+D atanx2.alicdn.com
+
+# ---------- 海外广告联盟 / 头部 SSP ----------
+D adnxs.com
+D adsrvr.org
+D criteo.com
+D criteo.net
+D taboola.com
+D outbrain.com
+D mgid.com
+D propellerads.com
+D adsterra.com
+D popads.net
+D popcash.net
+D media.net
+D smartadserver.com
+D rubiconproject.com
+D pubmatic.com
+D openx.net
+D openx.com
+D yieldmo.com
+D sharethrough.com
+D amazon-adsystem.com
+D moatads.com
+D adsafeprotected.com
+D doubleverify.com
+D casalemedia.com
+D indexww.com
+D sovrn.com
+D lijit.com
+D gumgum.com
+D spotxchange.com
+D tremorhub.com
+D teads.tv
+D vidible.tv
+D springserve.com
+D innovid.com
+D securepubads.g.doubleclick.net
+D pagead2.googlesyndication.com
+D tpc.googlesyndication.com
+D googleads.g.doubleclick.net
+D ad.doubleclick.net
+D static.doubleclick.net
+D cm.g.doubleclick.net
+D stats.g.doubleclick.net
+D imasdk.googleapis.com
+
+# ---------- 移动端广告 SDK ----------
+D adcolony.com
+D unityads.unity3d.com
+D applovin.com
+D inmobi.com
+D vungle.com
+D chartboost.com
+D ironsrc.com
+D supersonicads.com
+D ads.mopub.com
+D mopub.com
+D fyber.com
+D tapjoy.com
+D mobvista.com
+D mintegral.com
+D pangle.io
+
+# ---------- 视频贴片 / 前贴中贴 ----------
+D ads.stickyadstv.com
+D cdn.stickyadstvcdn.com
+D static.ads-twitter.com
+D ads-bidder-api.twitter.com
+D ads.youtube.com
+P googlevideo.com/videoplayback/ad
+P youtube.com/api/stats/ads
+
+# ---------- 弹窗 / 插屏 / 激励 ----------
+D popmyads.com
+D popundertotal.com
+D onclckds.com
+D clickadu.com
+D hilltopads.net
+D exoclick.com
+D juicyads.com
+D trafficjunky.net
+D traffichaus.com
+D adcash.com
+D adspyglass.com
+
+# ---------- 追踪 / 统计探针（隐私面，一并拦） ----------
+D hm.baidu.com
+D cnzz.com
+D umeng.com
+D umengcloud.com
+D ucenter.umeng.com
+D talkingdata.com
+D growingio.com
+D sensorsdata.cn
+D 51.la
+D 51yes.com
+D analytics.126.net
+D log.byteoversea.com
+D app-measurement.com
+D segment.io
+D segment.com
+D mixpanel.com
+D amplitude.com
+D heap.io
+D fullstory.com
+D hotjar.com
+D hotjar.io
+D clarity.ms
+D mouseflow.com
+D luckyorange.com
+D inspectlet.com
+D smartlook.com
+D bugsnag.com
