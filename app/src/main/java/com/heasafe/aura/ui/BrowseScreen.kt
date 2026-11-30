@@ -61,6 +61,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.heasafe.aura.core.VisualEnhancement
 import com.heasafe.aura.security.SecureWebView
+import com.heasafe.aura.ui.components.LiquidIconButton
 import com.heasafe.aura.ui.components.SegmentedControl
 import com.heasafe.aura.ui.components.liquidGlass
 import com.heasafe.aura.ui.components.liquidChromeEnter
@@ -235,7 +236,7 @@ fun BrowseScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(26.dp))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -320,15 +321,7 @@ private fun GlassCircleButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit
 ) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .liquidGlass(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-    }
+    LiquidIconButton(icon = icon, contentDescription = "", tint = tint, onClick = onClick)
 }
 
 @Composable
@@ -337,7 +330,7 @@ private fun BoxScope.BlockedToast(reason: String, onDismiss: () -> Unit) {
         Modifier
             .align(Alignment.TopCenter)
             .padding(top = 130.dp, start = 20.dp, end = 20.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(Color(0xFFFF3B30).copy(alpha = 0.92f))
             .clickable(onClick = onDismiss)
             .padding(horizontal = 18.dp, vertical = 12.dp),
@@ -428,7 +421,7 @@ private fun SecurityPanel(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(26.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
                     .clickable { onToggleSiteAds(!adsAllowed) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),

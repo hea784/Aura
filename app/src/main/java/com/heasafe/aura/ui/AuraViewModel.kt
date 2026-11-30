@@ -58,6 +58,14 @@ class AuraViewModel(app: Application) : AndroidViewModel(app) {
         settingsStore.set(key, value)
     }
 
+    fun setThemeMode(mode: String) = viewModelScope.launch { settingsStore.setThemeMode(mode) }
+
+    /** gkd 式广告位订阅导入（仅 https）。 */
+    fun importAdSubscription(url: String) = viewModelScope.launch {
+        val result = com.heasafe.aura.security.CosmeticSubscription.download(getApplication(), url)
+        _message.value = result.getOrElse { "订阅导入失败：${it.message}" }
+    }
+
     /** 按站放行广告/跟踪（修复站点破版）。 */
     fun setSiteAdsAllowed(host: String, allow: Boolean) = viewModelScope.launch {
         settingsStore.setAllowedHost(host, allow)

@@ -60,7 +60,7 @@ private val DarkColors = darkColorScheme(
 
 @Composable
 fun AuraTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false, // 浅色液态玻璃：靠背景氛围光斑 + 半透明磨砂呈现玻璃感
     dynamicColor: Boolean = false, // 默认关闭，保持定制造品牌观感
     content: @Composable () -> Unit
 ) {

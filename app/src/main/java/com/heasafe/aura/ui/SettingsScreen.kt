@@ -1,5 +1,7 @@
 package com.heasafe.aura.ui
 
+import com.heasafe.aura.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -17,18 +19,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,11 +58,12 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    var subUrl by remember { mutableStateOf("") }
+    var showSubDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 120.dp)
     ) {
@@ -63,6 +76,31 @@ fun SettingsScreen(
             ToggleRow("仅 HTTPS", "拦截明文 http 请求，强制加密连接", settings.strictHttps, { viewModel.setSetting(SettingsKeys.STRICT_HTTPS, it) }, Icons.Rounded.Security)
             Divider()
             ToggleRow("防指纹跟踪", "收敛硬件/Canvas/WebGL 指纹，降低可识别性", settings.antiFingerprint, { viewModel.setSetting(SettingsKeys.ANTI_FP, it) })
+        }
+
+        Spacer(Modifier.height(28.dp))
+        SectionLabel("外观")
+        Group {
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (mode, label) ->
+                    val selected = settings.themeMode == mode
+                    Text(
+                        label, fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .clickable { viewModel.setThemeMode(mode) }
+                            .padding(vertical = 11.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(28.dp))
@@ -79,6 +117,8 @@ fun SettingsScreen(
             ActionRow("检查更新", "当前版本 ${BuildConfig.VERSION_NAME}", Icons.Rounded.Refresh) { viewModel.checkUpdate(manual = true) }
             Divider()
             ActionRow("查看日志", "安全拦截与防护事件记录", Icons.Rounded.List, onOpenLogs)
+            Divider()
+            ActionRow("广告位订阅", "导入 gkd 式 CSS 选择器规则（https）", Icons.Rounded.Block) { showSubDialog = true }
         }
 
         Spacer(Modifier.height(28.dp))
@@ -108,8 +148,8 @@ private fun Group(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(24.dp))
+            .glassCard()
     ) { content() }
 }
 
@@ -137,5 +177,29 @@ private fun Divider() {
     Box(
         Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp)
             .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+    )
+}
+
+@Composable
+private fun SubscriptionDialog(url: String, onUrl: (String) -> Unit, onImport: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("广告位订阅", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("粘贴 gkd 式 CSS 选择器订阅地址（仅 https），导入后页面内广告位将被隐藏。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = url, onValueChange = onUrl,
+                    placeholder = { Text("https://example.com/ads.txt") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onImport) { Text("导入") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }

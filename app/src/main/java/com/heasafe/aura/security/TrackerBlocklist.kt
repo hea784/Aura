@@ -76,8 +76,8 @@ object TrackerBlocklist {
         load(context)
     }
 
-    /** 返回命中的规则标识；null = 放行。 */
-    fun shouldBlock(url: String): String? {
+    /** 返回命中的规则标识；null = 放行。siteHost = 当前站点主 host，用于防止启发式误伤站内资源。 */
+    fun shouldBlock(url: String, siteHost: String = ""): String? {
         val lower = url.lowercase()
         val m = HOST_REGEX.find(lower) ?: return null
         val host = m.groupValues[1]
@@ -86,7 +86,13 @@ object TrackerBlocklist {
         if (matchesAllow(host)) return null
         if (matchesDomain(host)) return host
         matchPath(host, path)?.let { return it }
-        if (AD_PATH_MARKERS.any { path.contains(it) || lower.contains(it) }) return "heuristic:$host"
+        // 启发式只拦第三方资源；站内同域/子域的 /ads/ 等路径属于站点自身内容，放行
+        val isFirstParty = siteHost.isNotEmpty() &&
+            (host == siteHost || host.endsWith(".$siteHost") || siteHost.endsWith(".$host"))
+        if (!isFirstParty) {
+            val pathLower = path.lowercase()
+            if (AD_PATH_MARKERS.any { pathLower.contains(it) }) return "heuristic:$host"
+        }
         return null
     }
 

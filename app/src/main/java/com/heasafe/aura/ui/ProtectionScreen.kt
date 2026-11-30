@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.heasafe.aura.ui.components.glassCard
 import com.heasafe.aura.ui.theme.AuraGreen
 
 /** 防护页 — iOS 分组列表：大标题 + 状态摘要 + 防护项列表。 */
@@ -40,7 +41,6 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
     Column(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 120.dp)
     ) {
@@ -52,8 +52,8 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
+                .clip(RoundedCornerShape(24.dp))
+                .glassCard()
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -74,8 +74,8 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface)
+                .clip(RoundedCornerShape(28.dp))
+                .glassCard()
                 .clickable(onClick = onOpenLogs)
                 .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -105,8 +105,8 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
+                .clip(RoundedCornerShape(24.dp))
+                .glassCard()
         ) {
             protections.forEachIndexed { index, (title, desc) ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 13.dp, end = 16.dp, bottom = 13.dp)) {
@@ -141,8 +141,8 @@ fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier:
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .clip(RoundedCornerShape(24.dp))
+                    .glassCard()
                     .padding(16.dp)
             ) {
                 events.take(10).forEach { e ->

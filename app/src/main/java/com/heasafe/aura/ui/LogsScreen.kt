@@ -1,5 +1,7 @@
 package com.heasafe.aura.ui
 
+import com.heasafe.aura.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +56,7 @@ fun LogsScreen(viewModel: AuraViewModel, onBack: () -> Unit, modifier: Modifier 
         else -> entries
     }
 
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, top = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -81,7 +83,7 @@ fun LogsScreen(viewModel: AuraViewModel, onBack: () -> Unit, modifier: Modifier 
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
                             .clickable { filter = key }
                             .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -125,8 +127,8 @@ private fun LogRow(entry: LogEntry) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(28.dp))
+            .glassCard()
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.Top
     ) {

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +19,8 @@ data class AppSettings(
     val antiFingerprint: Boolean = true,
     val strictHttps: Boolean = false,
     val enhance: Boolean = true,
-    val allowedHosts: Set<String> = emptySet()
+    val allowedHosts: Set<String> = emptySet(),
+    val themeMode: String = "system" // system | light | dark
 )
 
 object SettingsKeys {
@@ -27,6 +29,7 @@ object SettingsKeys {
     val STRICT_HTTPS = booleanPreferencesKey("strict_https")
     val ENHANCE = booleanPreferencesKey("enhance")
     val ALLOWED_HOSTS = stringSetPreferencesKey("allowed_hosts")
+    val THEME_MODE = stringPreferencesKey("theme_mode")
 }
 
 class SettingsStore(private val context: Context) {
@@ -36,8 +39,13 @@ class SettingsStore(private val context: Context) {
             antiFingerprint = p[SettingsKeys.ANTI_FP] ?: true,
             strictHttps = p[SettingsKeys.STRICT_HTTPS] ?: false,
             enhance = p[SettingsKeys.ENHANCE] ?: true,
-            allowedHosts = p[SettingsKeys.ALLOWED_HOSTS] ?: emptySet()
+            allowedHosts = p[SettingsKeys.ALLOWED_HOSTS] ?: emptySet(),
+            themeMode = p[SettingsKeys.THEME_MODE] ?: "system"
         )
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        context.settingsDataStore.edit { it[SettingsKeys.THEME_MODE] = mode }
     }
 
     suspend fun set(key: Preferences.Key<Boolean>, value: Boolean) {

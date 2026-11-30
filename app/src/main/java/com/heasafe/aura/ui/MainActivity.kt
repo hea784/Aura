@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,8 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.rememberHazeState
+import com.heasafe.aura.ui.components.LiquidPressSurface
 import com.heasafe.aura.ui.components.hazeGlass
 import com.heasafe.aura.ui.components.liquidGlass
 import com.heasafe.aura.ui.theme.AuraTheme
@@ -63,15 +67,40 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            AuraTheme {
-                AuraApp(viewModel)
-            }
+            // 主题在 AuraApp 内按设置切换；此处仅提供 Composition 根
+            ThemedRoot(viewModel)
         }
     }
 }
 
 @Composable
-fun AuraApp(viewModel: AuraViewModel) {
+private fun ThemedRoot(viewModel: AuraViewModel) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (settings.themeMode) {
+        "light" -> false
+        "dark" -> true
+        else -> systemDark
+    }
+    AuraTheme(darkTheme = dark) {
+        AuraApp(viewModel, dark = dark)
+    }
+}
+
+/** 氛围背景：浅色多色光斑 / 深色深空蓝紫，为玻璃提供可折射的底层。 */
+private fun auraBackground(dark: Boolean): androidx.compose.ui.graphics.Brush =
+    androidx.compose.ui.graphics.Brush.linearGradient(
+        colors = if (dark) listOf(
+            Color(0xFF0B1020), Color(0xFF131A35), Color(0xFF1A1640), Color(0xFF0D1428)
+        ) else listOf(
+            Color(0xFFE8F0FF), Color(0xFFF3ECFF), Color(0xFFFFEFE6), Color(0xFFE6F6F5)
+        ),
+        start = androidx.compose.ui.geometry.Offset(0f, 0f),
+        end = androidx.compose.ui.geometry.Offset.Infinite
+    )
+
+@Composable
+fun AuraApp(viewModel: AuraViewModel, dark: Boolean = isSystemInDarkTheme()) {
     val sites by viewModel.sites.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeSite by viewModel.activeSite.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -94,9 +123,11 @@ fun AuraApp(viewModel: AuraViewModel) {
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Box(Modifier.fillMaxSize().background(auraBackground(dark)).padding(padding)) {
             // 内容层作为 Haze 模糊源：功能层玻璃实时模糊其下方内容
             Box(Modifier.fillMaxSize().haze(hazeState)) {
                 when {
@@ -132,6 +163,7 @@ fun AuraApp(viewModel: AuraViewModel) {
                         .padding(start = 40.dp, end = 40.dp, bottom = 20.dp)
                 )
             }
+        }
         }
     }
 
@@ -179,7 +211,7 @@ private fun GlassTabBar(
         modifier
             .fillMaxWidth()
             .height(64.dp)
-            .hazeGlass(hazeState, RoundedCornerShape(22.dp))
+            .hazeGlass(hazeState, RoundedCornerShape(28.dp))
     ) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -190,22 +222,26 @@ private fun GlassTabBar(
                 val selected = current == index
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onTab(index) }
-                        .padding(horizontal = 24.dp, vertical = 6.dp)
+                    modifier = Modifier.clip(RoundedCornerShape(28.dp))
                 ) {
-                    Icon(
+                    LiquidPressSurface(onClick = { onTab(index) }) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
                         icon, contentDescription = label,
                         tint = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(Modifier.height(3.dp))
-                    Text(
-                        label, fontSize = 10.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                    )
+                            Text(
+                                label, fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                            )
+                        }
+                    }
                 }
             }
         }

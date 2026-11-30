@@ -34,7 +34,7 @@ fun <T> SegmentedControl(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
             .padding(3.dp)
     ) {
@@ -44,11 +44,11 @@ fun <T> SegmentedControl(
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent)
                     .then(
                         if (isSelected) Modifier.border(
-                            0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(9.dp)
+                            0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(50)
                         ) else Modifier
                     )
                     .clickable { onSelect(value) },

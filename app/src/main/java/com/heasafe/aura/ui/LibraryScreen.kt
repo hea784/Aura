@@ -60,7 +60,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.heasafe.aura.data.SavedSite
+import com.heasafe.aura.ui.components.LiquidIconButton
 import com.heasafe.aura.ui.components.SegmentedControl
+import com.heasafe.aura.ui.components.glassCard
 import com.heasafe.aura.ui.theme.AuraBlue
 import com.heasafe.aura.ui.theme.AuraGreen
 import com.heasafe.aura.ui.theme.AuraIndigo
@@ -82,7 +84,7 @@ fun LibraryScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedSite?>(null) }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 140.dp),
@@ -127,17 +129,17 @@ fun LibraryScreen(
             }
         }
 
-        // 悬浮添加按钮：唯一的醒目操作入口
-        FloatingActionButton(
-            onClick = { showAddDialog = true },
-            modifier = Modifier
+        // 悬浮添加按钮：液态玻璃水滴按压（实心主操作入口）
+        Box(
+            Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 108.dp),
-            containerColor = AuraBlue,
-            contentColor = Color.White,
-            shape = CircleShape
+                .padding(end = 20.dp, bottom = 108.dp)
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "添加网站", modifier = Modifier.size(26.dp))
+            LiquidIconButton(
+                icon = Icons.Rounded.Add, contentDescription = "添加网站",
+                tint = Color.White, onClick = { showAddDialog = true },
+                size = 60.dp, solidColor = AuraBlue
+            )
         }
 
         if (showAddDialog) {
@@ -169,8 +171,8 @@ private fun StatusBadge(siteCount: Int) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(24.dp))
+            .glassCard()
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -237,8 +239,8 @@ private fun SiteRow(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(28.dp))
+            .glassCard()
             .combinedClickable(onClick = onOpen, onLongClick = { expanded = true })
     ) {
         Row(
@@ -249,7 +251,7 @@ private fun SiteRow(
             Box(
                 Modifier
                     .size(42.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(26.dp))
                     .background(
                         androidx.compose.ui.graphics.Brush.linearGradient(
                             listOf(AuraBlue, AuraIndigo)
@@ -266,18 +268,17 @@ private fun SiteRow(
                 Spacer(Modifier.height(2.dp))
                 Text(date, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
             }
-            IconButton(onClick = onFavorite, modifier = Modifier.size(38.dp)) {
-                Icon(
-                    Icons.Rounded.Favorite,
-                    contentDescription = "收藏",
-                    tint = if (site.favorite) Color(0xFFFF3B30)
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Rounded.Delete, contentDescription = "删除", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            }
+            LiquidIconButton(
+                icon = Icons.Rounded.Favorite, contentDescription = "收藏",
+                tint = if (site.favorite) Color(0xFFFF3B30) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                onClick = onFavorite, size = 48.dp
+            )
+            Spacer(Modifier.width(2.dp))
+            LiquidIconButton(
+                icon = Icons.Rounded.Delete, contentDescription = "删除",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = onDelete, size = 48.dp
+            )
             Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
         }
 
@@ -306,8 +307,8 @@ private fun EmptyState(onAdd: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(26.dp))
+            .glassCard()
             .padding(vertical = 36.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -350,7 +351,7 @@ private fun AddSiteDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     leadingIcon = { Icon(Icons.Rounded.Link, null) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(28.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

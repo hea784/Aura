@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -11,6 +13,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
@@ -32,7 +35,7 @@ private fun DrawScope.drawSpecular(dark: Boolean) {
     drawRect(
         brush = Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (dark) 0.10f else 0.45f),
+                Color.White.copy(alpha = if (dark) 0.22f else 0.45f),
                 Color.White.copy(alpha = 0f)
             ),
             startY = 0f,
@@ -50,17 +53,31 @@ private fun DrawScope.drawSpecular(dark: Boolean) {
 /** clear 变体：高透玻璃 + 高光/折射边（媒体上方）。 */
 @Composable
 fun Modifier.liquidGlass(shape: Shape = CircleShape): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val body = if (dark) {
         Brush.verticalGradient(
-            listOf(Color(0xFF3A3A3C).copy(alpha = 0.55f), Color(0xFF1C1C1E).copy(alpha = 0.45f))
+            listOf(Color(0xFFFFFFFF).copy(alpha = 0.10f), Color(0xFFFFFFFF).copy(alpha = 0.04f))
         )
     } else {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.62f), Color.White.copy(alpha = 0.42f))
+            listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.35f))
         )
     }
-    val edge = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f)
+    val edge = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.75f)
+    return this
+        .clip(shape)
+        .background(body)
+        .drawBehind { drawSpecular(dark) }
+        .border(0.5.dp, edge, shape)
+}
+
+/** 内容层可用的半透明玻璃卡片：按当前 MaterialTheme 实际亮度取色（跟随应用内主题切换）。 */
+@Composable
+fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
+    // 用 colorScheme 背景亮度判断深浅，避免 isSystemInDarkTheme 不跟随应用内主题
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val body = if (dark) Color(0xFF1A2240).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.46f)
+    val edge = if (dark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.9f)
     return this
         .clip(shape)
         .background(body)
@@ -71,7 +88,7 @@ fun Modifier.liquidGlass(shape: Shape = CircleShape): Modifier {
 /** regular 变体：Haze 真实背景模糊 + 亮度 tint + 高光/折射边（内容上方）。 */
 @Composable
 fun Modifier.hazeGlass(state: HazeState, shape: Shape = CircleShape): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val base = if (dark) Color(0xFF1C1C1E) else Color.White
     val edge = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f)
     return this
@@ -79,8 +96,8 @@ fun Modifier.hazeGlass(state: HazeState, shape: Shape = CircleShape): Modifier {
             state = state,
             style = HazeStyle(
                 backgroundColor = base,
-                tint = HazeTint(base.copy(alpha = if (dark) 0.55f else 0.62f)),
-                blurRadius = 28.dp
+                tint = HazeTint(base.copy(alpha = if (dark) 0.28f else 0.62f)),
+                blurRadius = 20.dp // ui-ux-pro-max: backdrop blur 10-20px 区间
             )
         )
         .clip(shape)
