@@ -7,8 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +26,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -207,38 +218,65 @@ private fun GlassTabBar(
         Icons.Rounded.Security to "防护",
         Icons.Rounded.Settings to "设置"
     )
-    Box(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(64.dp)
-            .hazeGlass(hazeState, RoundedCornerShape(28.dp))
+            .hazeGlass(hazeState, RoundedCornerShape(32.dp))
     ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
+        val tabWidth = maxWidth / items.size
+        // 选中指示器：弹簧滑动到当前 tab
+        val indicatorOffset by animateDpAsState(
+            targetValue = tabWidth * current,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+            label = "tab-indicator"
+        )
+        // 玻璃胶囊高亮
+        Box(
+            Modifier
+                .offset(x = indicatorOffset)
+                .width(tabWidth)
+                .fillMaxHeight()
+                .padding(horizontal = 14.dp, vertical = 9.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { index, (icon, label) ->
                 val selected = current == index
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clip(RoundedCornerShape(28.dp))
+                val iconColor by animateColorAsState(
+                    targetValue = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    animationSpec = tween(220),
+                    label = "icon-color"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    animationSpec = tween(220),
+                    label = "label-color"
+                )
+                // 选中图标弹簧放大
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.14f else 1f,
+                    animationSpec = spring(dampingRatio = 0.5f, stiffness = 520f),
+                    label = "icon-scale"
+                )
+                Box(
+                    Modifier
+                        .width(tabWidth)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    LiquidPressSurface(onClick = { onTab(index) }) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
-                        ) {
+                    LiquidPressSurface(onClick = { onTab(index) }, modifier = Modifier.fillMaxSize()) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                        icon, contentDescription = label,
-                        tint = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.height(3.dp))
+                                icon, contentDescription = label, tint = iconColor,
+                                modifier = Modifier.size(22.dp).scale(iconScale)
+                            )
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 label, fontSize = 10.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) AuraBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                color = labelColor
                             )
                         }
                     }

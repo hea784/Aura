@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -92,6 +94,14 @@ fun Modifier.hazeGlass(state: HazeState, shape: Shape = CircleShape): Modifier {
     val base = if (dark) Color(0xFF1C1C1E) else Color.White
     val edge = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f)
     return this
+        // 柔和投影增强轮廓（浅色背景上玻璃边界更清晰）
+        .shadow(
+            elevation = 10.dp, shape = shape, clip = false,
+            ambientColor = Color.Black.copy(alpha = if (dark) 0.35f else 0.07f),
+            spotColor = Color.Black.copy(alpha = if (dark) 0.45f else 0.10f)
+        )
+        // 先按形状裁剪（graphicsLayer 才能真正裁掉 hazeChild 的模糊层，clip 顺序在后会漏出矩形）
+        .graphicsLayer { clip = true; this.shape = shape }
         .hazeChild(
             state = state,
             style = HazeStyle(
@@ -100,7 +110,6 @@ fun Modifier.hazeGlass(state: HazeState, shape: Shape = CircleShape): Modifier {
                 blurRadius = 20.dp // ui-ux-pro-max: backdrop blur 10-20px 区间
             )
         )
-        .clip(shape)
         .drawBehind { drawSpecular(dark) }
         .border(0.5.dp, edge, shape)
 }
