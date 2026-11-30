@@ -35,29 +35,44 @@ object DbKeyStore {
         return kg.generateKey()
     }
 
-    fun passphrase(context: Context): ByteArray {
+    fun passphrase(context: Context): ByteArray = synchronized(this) {
         val f = File(context.filesDir, FILE)
         val k = key()
         if (f.exists()) {
-            return try {
+            try {
                 val blob = f.readBytes()
                 val iv = blob.copyOfRange(0, 12)
                 val ct = blob.copyOfRange(12, blob.size)
-                Cipher.getInstance("AES/GCM/NoPadding").apply {
+                return Cipher.getInstance("AES/GCM/NoPadding").apply {
                     init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(128, iv))
                 }.doFinal(ct)
             } catch (_: Exception) {
-                regenerate(f, k)
+                // 密钥文件损坏或 Keystore 密钥失效：旧库已永久不可解。
+                // 若此时换新密钥而不动旧库，SQLCipher 永远打不开（每次启动崩）。
+                // 站点可重新添加、日志非关键，删库重建是唯一可用的恢复路径。
+                deleteEncryptedDatabases(context)
             }
         }
         return regenerate(f, k)
+    }
+
+    private fun deleteEncryptedDatabases(context: Context) {
+        val dbDir = context.getDatabasePath("x").parentFile ?: return
+        listOf("aura_enc.db", "aura_logs_enc.db").forEach { name ->
+            listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
+                File(dbDir, name + suffix).delete()
+            }
+        }
     }
 
     private fun regenerate(f: File, k: SecretKey): ByteArray {
         val pass = SecureRandom().generateSeed(32)
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, k) }
         val ct = c.doFinal(pass)
-        f.writeBytes(c.iv + ct)
+        // 原子写：先写临时文件再替换，中断不会留下半截密钥文件
+        val tmp = File(f.parentFile, "$FILE.tmp")
+        tmp.writeBytes(c.iv + ct)
+        if (!tmp.renameTo(f)) tmp.delete()
         return pass
     }
 }

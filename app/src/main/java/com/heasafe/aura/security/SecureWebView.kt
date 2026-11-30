@@ -37,10 +37,14 @@ class SecureWebView(
     private val onPageFinished: (String) -> Unit = {},
     private val onMessage: (String) -> Unit = {},
     private val onScroll: (scrollY: Int, oldScrollY: Int) -> Unit = { _, _ -> },
-    private val strictHttps: Boolean = false,
-    private val isHostAllowed: (String) -> Boolean = { false },
+    strictHttps: Boolean = false,
+    isHostAllowed: (String) -> Boolean = { false },
     private val onTrackerBlocked: (String) -> Unit = {}
 ) {
+
+    /** 运行时可更新策略：改设置时原地生效，避免重建 WebView 导致白屏。 */
+    @Volatile var strictHttps: Boolean = strictHttps
+    @Volatile var isHostAllowed: (String) -> Boolean = isHostAllowed
 
     val webView: WebView = WebView(context).apply {
         layoutParams = ViewGroup.LayoutParams(
@@ -104,6 +108,18 @@ class SecureWebView(
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val url = request?.url?.toString() ?: return null
+                val scheme = runCatching { java.net.URI(url).scheme?.lowercase() }.getOrNull() ?: ""
+                // 非网络协议不进 SSRF 防护面：data:/blob:/about: 等交给 WebView 正常处理，
+                // 只有 file/content/javascript/jar 这类本地/脚本协议才拒绝
+                if (scheme != "http" && scheme != "https") {
+                    if (scheme in LOCAL_SCHEMES) {
+                        MainThread.run(mainHandler) {
+                            securityLog.add(SecurityLog.Event.Type.BLOCKED_URL, "拦截本地协议子资源: $scheme")
+                        }
+                        return emptyResponse()
+                    }
+                    return null
+                }
                 val host = runCatching { java.net.URI(url).host }.getOrNull()
                 // 按站放行：用户在本站关闭拦截时，跳过规则（仍保留 scheme/本地地址硬闸门）
                 val siteAllowed = host != null && isHostAllowed(host.lowercase())
@@ -133,6 +149,7 @@ class SecureWebView(
                 injectVideoProbe() // 页面就绪后探测站内视频，供自动模式判断
                 injectCosmeticFallback() // 不支持 document-start 时补注入 cosmetic
                 injectAdCleanerFallback() // 同上：补注入站内广告 DOM 清理
+                reinjectPageState() // 新文档会清掉 evaluateJavascript 注入的样式，按需恢复
             }
 
             override fun onReceivedError(
@@ -159,6 +176,8 @@ class SecureWebView(
                 detail: android.webkit.RenderProcessGoneDetail?
             ): Boolean {
                 securityLog.add(SecurityLog.Event.Type.OTHER, "渲染进程崩溃，已隔离")
+                // 返回 true 即承诺自行处理：把已死的 WebView 摘下来，避免残影与二次崩溃
+                view?.let { v -> (v.parent as? ViewGroup)?.removeView(v) }
                 return true
             }
         }
@@ -287,26 +306,70 @@ class SecureWebView(
         }
     }
 
-    /** 画质增强：注入 CSS filter（对比度 / 饱和度 / 锐化观感），参考 Kazumi 的清晰度取向。 */
+    /** 画质增强：注入 CSS filter（对比度 / 饱和度 / 锐化观感），参考 Kazumi 的清晰度取向。
+     *  期望值存入 [enhanceFilter]，新文档加载完成后由 [reinjectPageState] 恢复。 */
+    @Volatile private var enhanceFilter: String? = null
+
     fun applyVisualEnhancement(contrast: Float, saturate: Float, brightness: Float) {
-        MainThread.run(mainHandler) {
-            val js = """
-                (function(){
-                  var s=document.getElementById('aura-visual-style');
-                  if(!s){s=document.createElement('style');s.id='aura-visual-style';document.head.appendChild(s);}
-                  s.textContent='html,body{filter:contrast($contrast) saturate($saturate) brightness($brightness) !important;}';
-                })();
-            """.trimIndent()
-            webView.evaluateJavascript(js, null)
-        }
+        val css = "contrast($contrast) saturate($saturate) brightness($brightness)"
+        enhanceFilter = css
+        MainThread.run(mainHandler) { injectEnhanceNow(css) }
     }
 
     fun clearVisualEnhancement() {
+        enhanceFilter = null
         MainThread.run(mainHandler) {
             webView.evaluateJavascript(
                 "(function(){var s=document.getElementById('aura-visual-style');if(s)s.remove();})();", null
             )
         }
+    }
+
+    private fun injectEnhanceNow(css: String) {
+        val js = """
+                (function(){
+                  var s=document.getElementById('aura-visual-style');
+                  if(!s){s=document.createElement('style');s.id='aura-visual-style';document.head.appendChild(s);}
+                  s.textContent='html,body{filter:$css !important;}';
+                })();
+            """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
+    /** 短视频模式：注入滚动吸附与沉浸式样式（竖向 feed 观感）。
+     *  期望状态存入 [shortMode]，新文档加载完成后由 [reinjectPageState] 恢复。 */
+    @Volatile var shortMode: Boolean = false
+        private set
+
+    fun enableShortVideoMode() {
+        shortMode = true
+        MainThread.run(mainHandler) { injectShortModeNow() }
+    }
+
+    fun disableShortVideoMode() {
+        shortMode = false
+        MainThread.run(mainHandler) {
+            webView.evaluateJavascript(
+                "(function(){var s=document.getElementById('aura-short-mode');if(s)s.remove();})();", null
+            )
+        }
+    }
+
+    private fun injectShortModeNow() {
+        val js = """
+                (function(){
+                  var s=document.getElementById('aura-short-mode');
+                  if(!s){s=document.createElement('style');s.id='aura-short-mode';document.head.appendChild(s);}
+                  s.textContent='html{scroll-snap-type:y mandatory !important;} video{scroll-snap-align:start !important;max-height:100vh !important;object-fit:cover !important;} ::-webkit-scrollbar{display:none !important;}';
+                })();
+            """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
+    /** 新文档会清掉 evaluateJavascript 注入的样式；页面就绪后按期望状态恢复。 */
+    private fun reinjectPageState() {
+        enhanceFilter?.let { injectEnhanceNow(it) }
+        if (shortMode) injectShortModeNow()
     }
 
     /** 页面加载完成后注入视频探测脚本：识别站内视频形态并回传元数据。 */
@@ -323,7 +386,11 @@ class SecureWebView(
     }
 
     /** 防指纹：在文档开始前注入反跟踪脚本（不支持时回退页面完成后注入）。 */
+    private var antiFpRegistered = false
+
     fun injectAntiFingerprint() {
+        if (antiFpRegistered) return // document-start 注册是全局叠加的，不能重复
+        antiFpRegistered = true
         MainThread.run(mainHandler) {
             try {
                 val script = webView.context.assets.open("anti_fingerprint.js")
@@ -400,19 +467,8 @@ class SecureWebView(
         }
     }
 
-    /** 短视频模式：注入滚动吸附与沉浸式样式（竖向 feed 观感）。 */
-    fun enableShortVideoMode() {
-        MainThread.run(mainHandler) {
-            val js = """
-                (function(){
-                  var s=document.getElementById('aura-short-mode');
-                  if(!s){s=document.createElement('style');s.id='aura-short-mode';document.head.appendChild(s);}
-                  s.textContent='html{scroll-snap-type:y mandatory !important;} video{scroll-snap-align:start !important;max-height:100vh !important;object-fit:cover !important;} ::-webkit-scrollbar{display:none !important;}';
-                })();
-            """.trimIndent()
-            webView.evaluateJavascript(js, null)
-        }
-    }
+    /** 本地 / 脚本类协议：子资源请求一律拒绝（SSRF 硬闸门之外的补充）。 */
+    private val LOCAL_SCHEMES = setOf("file", "content", "javascript", "jar", "filesystem")
 
     fun purge() {
         MainThread.run(mainHandler) {
@@ -420,6 +476,7 @@ class SecureWebView(
             webView.clearHistory()
             webView.clearFormData()
             CookieManager.getInstance().removeAllCookies(null)
+            (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
         }
     }

@@ -1,5 +1,8 @@
 package com.heasafe.aura.security
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.LinkedList
 
 /** 会话级安全事件日志：线程安全、容量封顶；经 sink 脱敏后落盘到加密日志库。 */
@@ -10,15 +13,20 @@ class SecurityLog(private val capacity: Int = 300) {
     }
 
     private val lock = Any()
-    private val events = LinkedList<Event>()
+    private val buffer = LinkedList<Event>()
+
+    /** 响应式事件流：UI 订阅即可实时刷新，不依赖手动重组。 */
+    private val _events = MutableStateFlow<List<Event>>(emptyList())
+    val events: StateFlow<List<Event>> = _events.asStateFlow()
 
     /** 可选持久化 sink：由 ViewModel 接到 Logger，落盘跨会话日志。 */
     var sink: ((Event) -> Unit)? = null
 
     fun add(type: Event.Type, detail: String) = synchronized(lock) {
         val event = Event(System.currentTimeMillis(), type, redact(detail))
-        events.addFirst(event)
-        while (events.size > capacity) events.removeLast()
+        buffer.addFirst(event)
+        while (buffer.size > capacity) buffer.removeLast()
+        _events.value = buffer.toList()
         sink?.invoke(event)
     }
 
@@ -30,7 +38,10 @@ class SecurityLog(private val capacity: Int = 300) {
         private val URL_REGEX = Regex("(https?://[^/\\s]+)[^\\s]*")
     }
 
-    fun snapshot(): List<Event> = synchronized(lock) { events.toList() }
+    fun snapshot(): List<Event> = synchronized(lock) { buffer.toList() }
 
-    fun clear() = synchronized(lock) { events.clear() }
+    fun clear() = synchronized(lock) {
+        buffer.clear()
+        _events.value = emptyList()
+    }
 }

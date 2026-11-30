@@ -57,7 +57,7 @@ object TrackerBlocklist {
 
                 val cosFile = java.io.File(context.filesDir, "cosmetic.txt")
                 val cosStream = if (cosFile.exists()) cosFile.inputStream() else context.assets.open("cosmetic.txt")
-                cosmetic = cosStream.bufferedReader().useLines { s -> s.filter { it.isNotBlank() }.take(3000).toList() }
+                cosmetic = cosStream.bufferedReader().useLines { s -> s.filter { it.isNotBlank() }.take(COSMETIC_LIMIT).toList() }
                 loaded = true
             } catch (_: Exception) {
                 loaded = true
@@ -102,8 +102,10 @@ object TrackerBlocklist {
     fun shouldBlock(url: String, siteHost: String = ""): String? {
         val lower = url.lowercase()
         val m = HOST_REGEX.find(lower) ?: return null
-        val host = m.groupValues[1]
-        val path = PATH_REGEX.find(lower)?.value ?: "/"
+        // 剥掉端口（与 IPv6 方括号内可能的端口），否则 example.com:8080 绕过全部域名规则
+        val host = m.groupValues[1].substringBefore(':')
+        // P 规则只关心路径段，必须取捕获组而非整个匹配串
+        val path = PATH_REGEX.find(lower)?.groupValues?.get(1)?.ifEmpty { "/" } ?: "/"
 
         if (matchesAllow(host)) return null
         if (matchesDomain(host)) return host
@@ -114,8 +116,11 @@ object TrackerBlocklist {
         if (!isFirstParty) {
             val pathLower = path.lowercase()
             if (AD_PATH_MARKERS.any { pathLower.contains(it) }) return "heuristic:$host"
-            // 域名特征兜底：广告联盟/程序化投放域
-            if (AD_HOST_MARKERS.any { host.contains(it) }) return "adhost:$host"
+            // 域名特征兜底：按标签边界匹配（criteo 命中 criteo.net / static.criteo.net，
+            // 但 media.net 不再误伤 media.netflix.com）
+            if (AD_HOST_MARKERS.any { host == it || host.startsWith("$it.") || host.contains(".$it.") }) {
+                return "adhost:$host"
+            }
         }
         return null
     }
@@ -196,6 +201,9 @@ object TrackerBlocklist {
 
     /** cosmetic 选择器分块大小：坏选择器只废掉自己那一块。 */
     private const val CHUNK = 200
+
+    /** cosmetic 总上限：与 CosmeticSubscription.MAX_SELECTORS 对齐，订阅导入多少就用多少。 */
+    const val COSMETIC_LIMIT = 5000
 
     private val HOST_REGEX = Regex("^[a-z]+://([^/?#]+)")
     private val PATH_REGEX = Regex("^[a-z]+://[^/?#]+([/?#][^\\s]*)")

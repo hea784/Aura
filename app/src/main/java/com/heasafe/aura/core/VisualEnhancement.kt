@@ -17,7 +17,8 @@ data class VisualEnhancement(
     val sharpness: Float = 0.35f
 ) {
     companion object {
-        val OFF = VisualEnhancement(enabled = false)
+        // OFF 必须是中性参数：禁用状态下不会把非 1.0 的滤镜残留在页面上
+        val OFF = VisualEnhancement(enabled = false, contrast = 1f, saturate = 1f, brightness = 1f, sharpness = 0f)
         val BALANCED = VisualEnhancement(enabled = true, contrast = 1.06f, saturate = 1.12f, sharpness = 0.35f)
         val VIVID = VisualEnhancement(enabled = true, contrast = 1.14f, saturate = 1.28f, brightness = 1.02f, sharpness = 0.55f)
     }

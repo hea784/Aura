@@ -128,6 +128,19 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showSubDialog) {
+        SubscriptionDialog(
+            url = subUrl,
+            onUrl = { subUrl = it },
+            onImport = {
+                val target = subUrl.trim()
+                showSubDialog = false
+                if (target.isNotEmpty()) viewModel.importAdSubscription(target)
+            },
+            onDismiss = { showSubDialog = false }
+        )
+    }
 }
 
 @Composable

@@ -43,7 +43,8 @@ import java.util.Locale
 /** 日志页：持久化安全/应用事件，支持类型过滤与清空。 */
 @Composable
 fun LogsScreen(viewModel: AuraViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val entries by viewModel.logs().collectAsStateWithLifecycle(initialValue = emptyList())
+    // remember 固定 Flow 实例：每次重组新建 Flow 会反复取消/重启收集、重复查询
+    val entries by remember { viewModel.logs() }.collectAsStateWithLifecycle(initialValue = emptyList())
     var filter by remember { mutableStateOf("all") }
 
     val filtered = when (filter) {

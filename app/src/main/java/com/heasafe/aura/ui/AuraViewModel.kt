@@ -15,12 +15,14 @@ import com.heasafe.aura.security.SecurityLog
 import com.heasafe.aura.security.UrlGuard
 import com.heasafe.aura.update.UpdateChecker
 import com.heasafe.aura.update.UpdateInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AuraViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = DatabaseProvider.get(app).savedSiteDao()
@@ -50,6 +52,7 @@ class AuraViewModel(app: Application) : AndroidViewModel(app) {
     fun logs(limit: Int = 500) = LogProvider.get(getApplication()).logDao().recent(limit)
 
     fun clearLogs() {
+        securityLog.clear()
         Logger.clear(getApplication())
         _message.value = "日志已清空"
     }
@@ -83,14 +86,16 @@ class AuraViewModel(app: Application) : AndroidViewModel(app) {
         else if (manual) _message.value = "已是最新版本 ${BuildConfig.VERSION_NAME}"
     }
 
-    fun addSite(rawUrl: String, title: String? = null) {
-        when (val result = UrlGuard.validate(rawUrl)) {
+    fun addSite(rawUrl: String, title: String? = null) = viewModelScope.launch {
+        // validate 可能做真实 DNS（InetAddress），必须离开主线程
+        val result = withContext(Dispatchers.IO) { UrlGuard.validate(rawUrl) }
+        when (result) {
             is UrlGuard.Result.Rejected -> _message.value = result.reason
-            is UrlGuard.Result.Allowed -> viewModelScope.launch {
+            is UrlGuard.Result.Allowed -> {
                 val displayTitle = title?.takeIf { it.isNotBlank() }
                     ?: result.host.removePrefix("www.").replaceFirstChar { it.uppercase() }
                 // 去重：同 host + 同 URL 已存在则不重复添加
-                val existing = dao.allOnce().any { it.url == result.url }
+                val existing = withContext(Dispatchers.IO) { dao.allOnce().any { it.url == result.url } }
                 if (existing) {
                     _message.value = "该站点已在你的空间里"
                 } else {

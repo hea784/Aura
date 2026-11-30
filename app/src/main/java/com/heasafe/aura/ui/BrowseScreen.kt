@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,13 +86,14 @@ fun BrowseScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var chromeVisible by remember { mutableStateOf(true) } // 顶部工具层可见性
     var blockedCount by remember { mutableStateOf(0) } // 本页已拦截广告/跟踪数
+    // 设置的最新值：回调里实时读取，WebView 只建一次（用设置做 remember key 会
+    // 在「为本站放行广告」时重建并销毁 WebView，而 AndroidView 不会重挂新视图 → 白屏）
+    val latestSettings = rememberUpdatedState(settings)
     val currentHost = remember(url) {
         runCatching { java.net.URI(url).host?.lowercase() }.getOrNull() ?: url
     }
 
-    val secureWebView = remember(
-        settings.strictHttps, settings.antiFingerprint, settings.autoHideChrome, settings.allowedHosts
-    ) {
+    val secureWebView = remember {
         SecureWebView(
             context = context,
             securityLog = viewModel.securityLog,
@@ -99,13 +101,14 @@ fun BrowseScreen(
             onPageFinished = { },
             onScroll = { y, old ->
                 // 向下滚动收起工具层，向上滚动恢复（可设置关闭）
-                if (settings.autoHideChrome) {
+                val s = latestSettings.value
+                if (s.autoHideChrome) {
                     if (y > old + 24) chromeVisible = false
                     else if (y < old - 24) chromeVisible = true
                 }
             },
             strictHttps = settings.strictHttps,
-            isHostAllowed = { host -> settings.allowedHosts.contains(host) },
+            isHostAllowed = { host -> latestSettings.value.allowedHosts.contains(host) },
             onTrackerBlocked = { blockedCount++ },
             onMessage = { raw ->
                 // 解析 AuraBridge 回传的视频探测结果，仅读取元数据
@@ -126,6 +129,12 @@ fun BrowseScreen(
         )
     }
 
+    // 设置变化原地同步策略，不重建 WebView
+    LaunchedEffect(settings.strictHttps, settings.antiFingerprint) {
+        secureWebView.strictHttps = settings.strictHttps
+        if (settings.antiFingerprint) secureWebView.injectAntiFingerprint()
+    }
+
     // 系统返回键：优先网页内回退，无可回退时关闭浏览页回到空间（符合人类习惯）
     BackHandler {
         if (secureWebView.webView.canGoBack()) secureWebView.webView.goBack() else onClose()
@@ -135,21 +144,23 @@ fun BrowseScreen(
     val effectiveShort = videoMode == "short"
 
     DisposableEffect(secureWebView) {
+        // document-start 注册必须在导航前完成，防指纹才能覆盖首个文档
+        if (latestSettings.value.antiFingerprint) secureWebView.injectAntiFingerprint()
         secureWebView.load(url)
         if (effectiveShort) secureWebView.enableShortVideoMode()
-        if (settings.antiFingerprint) secureWebView.injectAntiFingerprint()
         onDispose { secureWebView.purge() }
     }
 
-    // 画质增强开关：仅应用/清除滤镜，不重载页面
+    // 画质增强开关：仅应用/清除滤镜，不重载页面（OFF 视为关闭，不能重注入残留参数）
     LaunchedEffect(settings.enhance, enhancement) {
-        if (settings.enhance) {
+        if (settings.enhance && enhancement.enabled) {
             secureWebView.applyVisualEnhancement(enhancement.contrast, enhancement.saturate, enhancement.brightness)
         } else {
             secureWebView.clearVisualEnhancement()
         }
     }
 
+    val events by viewModel.securityLog.events.collectAsStateWithLifecycle()
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // WebView 铺满
         AndroidView(
@@ -213,11 +224,14 @@ fun BrowseScreen(
                     if (mode == "short") {
                         secureWebView.enableShortVideoMode()
                     } else {
-                        // 普通/自动模式下重新应用画质滤镜（短视频模式可能改动过样式）
+                        secureWebView.disableShortVideoMode()
+                        // 恢复画质增强（仅当用户当前选择了增强档位且总开关开着）
                         secureWebView.clearVisualEnhancement()
-                        secureWebView.applyVisualEnhancement(
-                            enhancement.contrast, enhancement.saturate, enhancement.brightness
-                        )
+                        if (settings.enhance && enhancement.enabled) {
+                            secureWebView.applyVisualEnhancement(
+                                enhancement.contrast, enhancement.saturate, enhancement.brightness
+                            )
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -274,7 +288,7 @@ fun BrowseScreen(
                     enhancement = enhancement,
                     onChange = { new ->
                         enhancement = new
-                        if (new.enabled) {
+                        if (new.enabled && settings.enhance) {
                             secureWebView.applyVisualEnhancement(new.contrast, new.saturate, new.brightness)
                         } else {
                             secureWebView.clearVisualEnhancement()
@@ -295,7 +309,7 @@ fun BrowseScreen(
         ) {
             Box(Modifier.blur(securityBlur.dp)) {
                 SecurityPanel(
-                    events = viewModel.securityLog.snapshot(),
+                    events = events,
                     blockedCount = blockedCount,
                     host = currentHost,
                     adsAllowed = settings.allowedHosts.contains(currentHost),

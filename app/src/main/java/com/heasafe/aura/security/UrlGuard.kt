@@ -27,9 +27,16 @@ object UrlGuard {
         if (trimmed.isEmpty()) return Result.Rejected("地址为空")
         if (trimmed.length > MAX_URL_LENGTH) return Result.Rejected("地址过长")
 
-        // 仅当完全没有 scheme 时才补 https；已有 scheme（含 javascript:/data: 等）保留原样交由白名单拒绝
-        val hasScheme = SCHEME_REGEX.containsMatchIn(trimmed)
-        val withScheme = if (hasScheme) trimmed else "https://$trimmed"
+        // 仅当用户给了已知协议（或显式 :// 形式）时保留原样；其余一律视为裸地址补 https://。
+        // 这样 example.com:8080 不会被误判成 scheme "example.com" 拒掉，
+        // 而 javascript:/data:/file: 等危险协议仍按原样进白名单拒绝。
+        val schemeMatch = SCHEME_REGEX.find(trimmed)
+        val withScheme = when {
+            schemeMatch == null -> "https://$trimmed"
+            schemeMatch.value.removeSuffix(":").lowercase(Locale.ROOT) in KNOWN_SCHEMES -> trimmed
+            trimmed.substringAfter(':').startsWith("//") -> trimmed // 未知协议的 :// 形式，交白名单拒绝
+            else -> "https://$trimmed" // 未知前缀 + 无 :// → 是 host:port，不是协议
+        }
         // URI 解析前先做 IDN 归一化（java.net.URI 不接受非 ASCII host）
         val asciiInput = idnNormalize(withScheme)
         val uri = try {
@@ -52,7 +59,10 @@ object UrlGuard {
             }
             ?: return Result.Rejected("无法解析主机名")
         if (host.length > 253) return Result.Rejected("主机名过长")
-        if (isHomographHost(host)) return Result.Rejected("疑似同形字钓鱼域名（混合拉丁与西里尔/希腊字母）：$host")
+
+        // 同形字检测必须落在 punycode 之前的原始 host 上：转成 xn-- 后就永远检不到了
+        val rawHost = extractRawHost(withScheme)
+        if (isHomographHost(rawHost)) return Result.Rejected("疑似同形字钓鱼域名（混合拉丁与西里尔/希腊字母）：$rawHost")
 
         // IDN / punycode 归一化后统一做小写判定，防止大小写或同形字绕过
         val normalizedHost = try {
@@ -154,6 +164,19 @@ object UrlGuard {
     }
 
     private val SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+    /** 需要原样保留进白名单判定的已知协议（危险协议靠后面的 http/https 白名单拒绝）。 */
+    private val KNOWN_SCHEMES = setOf(
+        "http", "https", "javascript", "data", "file", "ftp", "ftps",
+        "blob", "content", "intent", "ws", "wss", "about", "chrome", "jar"
+    )
+
+    /** 从用户原始输入里提取 host（不含 scheme/userinfo/端口/路径），供同形字检测。 */
+    private fun extractRawHost(input: String): String {
+        val noScheme = if (input.contains("://")) input.substringAfter("://") else input
+        val authority = noScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+        return authority.substringAfterLast('@').substringBefore(':')
+    }
 
     /** 把 http/https URL 的 authority host 预先转 punycode，保留 userinfo/port/path。 */
     private fun idnNormalize(input: String): String {

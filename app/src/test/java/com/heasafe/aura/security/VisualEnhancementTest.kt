@@ -8,9 +8,9 @@ class VisualEnhancementTest {
 
     @Test
     fun offHasNeutralFilter() {
-        // OFF 仅关闭增强开关，参数本身保持默认；WebView 侧在 enabled=false 时不注入滤镜
+        // OFF 必须是中性参数：即便被误注入也只是恒等滤镜，不会改变画面
         assertEquals(false, VisualEnhancement.OFF.enabled)
-        assertEquals("contrast(1.06) saturate(1.12) brightness(1.0)", VisualEnhancement.OFF.toCssFilter())
+        assertEquals("contrast(1.0) saturate(1.0) brightness(1.0)", VisualEnhancement.OFF.toCssFilter())
     }
 
     @Test

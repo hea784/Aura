@@ -103,8 +103,18 @@ class UrlGuardTest {
 
     @Test
     fun rejectsWholeScriptHomograph() {
-        val result = UrlGuard.validate("https://\\u0430\\u0440\\u0440\\u04CF\\u0435.com")
-        assertTrue(result is UrlGuard.Result.Rejected)
+        // аррӏе.com：全西里尔仿冒 apple（必须真字符，字面 \u 转义只是格式非法，测不到同形字逻辑）
+        val cyrillic = "https://" + String(charArrayOf('а', 'р', 'р', 'ӏ', 'е')) + ".com"
+        val result = UrlGuard.validate(cyrillic)
+        assertTrue("西里尔同形字域名应被拒绝", result is UrlGuard.Result.Rejected)
+    }
+
+    @Test
+    fun allowsHostWithPortWithoutScheme() {
+        // 无协议 + 带端口是 host:port，不应被当成 scheme "example.com" 拒掉
+        val result = UrlGuard.validate("example.com:8443")
+        assertTrue(result is UrlGuard.Result.Allowed)
+        assertEquals("https://example.com:8443", (result as UrlGuard.Result.Allowed).url)
     }
 
     @Test
