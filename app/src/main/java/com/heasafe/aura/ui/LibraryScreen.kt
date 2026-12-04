@@ -1,18 +1,7 @@
 package com.heasafe.aura.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,16 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -46,29 +30,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.heasafe.aura.data.SavedSite
 import com.heasafe.aura.ui.components.AuraIcons
-import com.heasafe.aura.ui.components.LiquidIconButton
+import com.heasafe.aura.ui.components.AuraSpace
+import com.heasafe.aura.ui.components.EmptyState
+import com.heasafe.aura.ui.components.PageHeader
+import com.heasafe.aura.ui.components.RowDivider
+import com.heasafe.aura.ui.components.RowGroup
+import com.heasafe.aura.ui.components.SectionSpacer
 import com.heasafe.aura.ui.components.SegmentedControl
+import com.heasafe.aura.ui.components.SiteRowContent
+import com.heasafe.aura.ui.components.TightSpacer
 import com.heasafe.aura.ui.components.glassCard
-import com.heasafe.aura.ui.theme.AuraBlue
 import com.heasafe.aura.ui.theme.AuraGreen
-import com.heasafe.aura.ui.theme.AuraIndigo
+import com.heasafe.aura.ui.theme.AuraRadius
+import com.heasafe.aura.ui.theme.LocalAuraGlass
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * 空间页 — iOS 分组列表风格。
- * 设计要点：大标题 + 精致状态徽章（呼吸点）+ 细分隔线分组列表 + 轻量空态 + 悬浮添加按钮。
+ * 空间页 —— 卡片目录。
+ *
+ * 布局契约（DESIGN.md FIRST VIEWPORT）：
+ * 1. 大标题「空间」+ 一行防护状态（不再有独立状态卡）
+ * 2. 搜索/添加框：全宽玻璃胶囊，主操作入口（不再有竞争注意力的 FAB）
+ * 3. 一个行组容器承载全部站点，行间发丝线分隔（不再每站一张卡）
+ * 4. 底部导航由 MainActivity 提供
  */
 @Composable
 fun LibraryScreen(
@@ -80,133 +71,94 @@ fun LibraryScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedSite?>(null) }
 
-    Box(modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 140.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = AuraSpace.page, end = AuraSpace.page,
+            top = AuraSpace.top, bottom = AuraSpace.bottom
+        )
+    ) {
+        item {
+            PageHeader(
+                title = "空间",
+                status = if (sites.isEmpty()) "防护中" else "${sites.size} 个网站",
+                statusIcon = AuraIcons.Check
+            )
+            TightSpacer()
+            AddField(onClick = { showAddDialog = true })
+            SectionSpacer()
+        }
+
+        if (sites.isEmpty()) {
             item {
-                // 无大标题：TabBar 已标明位置，首屏直接给状态与列表
-                StatusBadge(siteCount = sites.size)
-                Spacer(Modifier.height(22.dp))
+                EmptyState(
+                    icon = AuraIcons.Link,
+                    title = "把常去的网站放进来",
+                    body = "添加后会一直保留在这里，只有你手动删除才会消失。\n浏览时广告、跟踪与弹窗会被自动拦掉。"
+                )
             }
-
+        } else {
             item {
-                SectionHeader(title = "我的网站", count = sites.size)
-                Spacer(Modifier.height(8.dp))
-            }
-
-            if (sites.isEmpty()) {
-                item {
-                    EmptyState(onAdd = { showAddDialog = true })
-                }
-            } else {
-                items(items = sites, key = { it.id }, contentType = { "site" }) { site ->
-                    SiteRow(
-                        site = site,
-                        onOpen = { onOpen(site) },
-                        onFavorite = { viewModel.setFavorite(site, !site.favorite) },
-                        onDelete = { pendingDelete = site },
-                        onVideoMode = { mode -> viewModel.setVideoMode(site, mode) }
-                    )
+                RowGroup {
+                    sites.forEachIndexed { index, site ->
+                        if (index > 0) RowDivider()
+                        SiteRow(
+                            site = site,
+                            onOpen = { onOpen(site) },
+                            onFavorite = { viewModel.setFavorite(site, !site.favorite) },
+                            onDelete = { pendingDelete = site },
+                            onVideoMode = { mode -> viewModel.setVideoMode(site, mode) }
+                        )
+                    }
                 }
             }
         }
+    }
 
-        // 悬浮添加按钮：液态玻璃水滴按压（实心主操作入口）
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 108.dp)
-        ) {
-            LiquidIconButton(
-                icon = AuraIcons.Plus, contentDescription = "添加网站",
-                tint = Color.White, onClick = { showAddDialog = true },
-                size = 60.dp, solidColor = AuraBlue
-            )
-        }
+    if (showAddDialog) {
+        AddSiteDialog(
+            onDismiss = { showAddDialog = false },
+            onAdd = { url -> viewModel.addSite(url); showAddDialog = false }
+        )
+    }
 
-        if (showAddDialog) {
-            AddSiteDialog(
-                onDismiss = { showAddDialog = false },
-                onAdd = { url -> viewModel.addSite(url); showAddDialog = false }
-            )
-        }
-
-        pendingDelete?.let { site ->
-            DeleteConfirmDialog(
-                site = site,
-                onDismiss = { pendingDelete = null },
-                onConfirm = { viewModel.deleteSite(site); pendingDelete = null }
-            )
-        }
+    pendingDelete?.let { site ->
+        DeleteConfirmDialog(
+            site = site,
+            onDismiss = { pendingDelete = null },
+            onConfirm = { viewModel.deleteSite(site); pendingDelete = null }
+        )
     }
 }
 
-/** 状态徽章：白底 + 呼吸绿点，唯一的动效记忆点。 */
+/** 添加入口：伪装成搜索框的胶囊按钮。这是本页唯一的主操作。 */
 @Composable
-private fun StatusBadge(siteCount: Int) {
-    val transition = rememberInfiniteTransition(label = "shield-pulse")
-    val scale by transition.animateFloat(
-        initialValue = 1f, targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
-        label = "pulse"
-    )
+private fun AddField(onClick: () -> Unit) {
+    val g = LocalAuraGlass.current
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .glassCard()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .clip(AuraRadius.pill)
+            .glassCard(AuraRadius.pill)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(AuraGreen.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                Modifier
-                    .size(9.dp)
-                    .scale(scale)
-                    .clip(CircleShape)
-                    .background(AuraGreen)
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("防护运行中", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text(
-                "$siteCount 个网站 · 跟踪与隐私全面隔离",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(title: String, count: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.6.sp
+        Icon(
+            AuraIcons.Plus, contentDescription = "添加网站",
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.size(10.dp))
         Text(
-            count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            "添加网站",
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (g.isDark) MaterialTheme.colorScheme.onSurfaceVariant
+            else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
-/** 站点行：iOS 列表行 — 图标 + 标题/副标题 + 收藏/删除 + 展开箭头。 */
-@OptIn(ExperimentalFoundationApi::class)
+/** 站点行：点按打开，长按展开视频模式。行尾只有「更多」一个入口，避免三个图标挤在行尾。 */
 @Composable
 private fun SiteRow(
     site: SavedSite,
@@ -216,130 +168,97 @@ private fun SiteRow(
     onVideoMode: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val date = remember(site.lastOpenedAt) {
+    val meta = remember(site.lastOpenedAt) {
         if (site.lastOpenedAt == 0L) "尚未打开"
-        else "最近打开 " + SimpleDateFormat("M月d日", Locale.getDefault()).format(Date(site.lastOpenedAt))
+        else SimpleDateFormat("M月d日", Locale.getDefault()).format(Date(site.lastOpenedAt))
     }
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .glassCard()
-            .combinedClickable(onClick = onOpen, onLongClick = { expanded = true })
-    ) {
-        Row(
-            Modifier.padding(start = 16.dp, top = 11.dp, end = 4.dp, bottom = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 站点图标：36dp 圆角方块，渐变底 + 内高光，收敛视觉重量
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(AuraBlue, AuraIndigo)
+    Column {
+        SiteRowContent(
+            title = site.title,
+            host = site.host,
+            meta = meta,
+            onClick = onOpen,
+            actions = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (site.favorite) {
+                        Icon(
+                            AuraIcons.Star, contentDescription = "已收藏",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
                         )
-                    )
-                    .drawBehind {
-                        // 顶部高光：玻璃质感
-                        drawRect(
-                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
-                                startY = 0f, endY = size.height * 0.6f
-                            )
+                        Spacer(Modifier.size(6.dp))
+                    }
+                    // 44dp 触摸目标，图标 20dp
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .clickable { expanded = !expanded },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (expanded) AuraIcons.ChevronUp else AuraIcons.ChevronDown,
+                            contentDescription = "更多操作",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
                         )
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    site.title.take(1).uppercase(),
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp
-                )
+                    }
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(site.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
-                Spacer(Modifier.height(1.dp))
-                Text(site.host, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Spacer(Modifier.height(1.dp))
-                Text(
-                    date, fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-            }
-            // 行内操作：裸图标（无玻璃底），触摸区仍是 44dp
-            LiquidIconButton(
-                icon = AuraIcons.Star, contentDescription = "收藏",
-                tint = if (site.favorite) Color(0xFFFF3B30)
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                onClick = onFavorite, size = 44.dp, bare = true, iconSize = 20.dp
-            )
-            LiquidIconButton(
-                icon = AuraIcons.Trash, contentDescription = "删除",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                onClick = onDelete, size = 44.dp, bare = true, iconSize = 19.dp
-            )
-            Icon(
-                AuraIcons.ChevronRight, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                modifier = Modifier.size(15.dp)
-            )
-            Spacer(Modifier.width(6.dp))
-        }
+        )
 
-        AnimatedVisibility(
-            visible = expanded,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            Column(Modifier.padding(start = 68.dp, end = 16.dp, bottom = 14.dp)) {
-                Text("视频观看模式", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
+        if (expanded) {
+            Column(Modifier.padding(start = 62.dp, end = 14.dp, bottom = 12.dp)) {
+                Text(
+                    "视频模式",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TightSpacer()
                 SegmentedControl(
                     items = listOf("auto" to "自动", "short" to "短视频", "normal" to "普通视频"),
                     selected = site.videoMode,
-                    onSelect = { onVideoMode(it) }
+                    onSelect = onVideoMode
                 )
+                TightSpacer()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActionChip(
+                        label = if (site.favorite) "取消收藏" else "收藏",
+                        icon = AuraIcons.Star,
+                        onClick = onFavorite
+                    )
+                    ActionChip(
+                        label = "删除",
+                        icon = AuraIcons.Trash,
+                        tint = MaterialTheme.colorScheme.error,
+                        onClick = onDelete
+                    )
+                }
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
 }
 
-/** 轻量空态：不占据半屏，留出呼吸感。 */
+/** 行内次级操作：小胶囊。同一类操作全应用同一种形状。 */
 @Composable
-private fun EmptyState(onAdd: () -> Unit) {
-    Column(
+private fun ActionChip(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.primary
+) {
+    Row(
         Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .glassCard()
-            .padding(vertical = 36.dp, horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .clip(AuraRadius.pill)
+            .background(tint.copy(alpha = 0.10f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(AuraGreen.copy(alpha = 0.10f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(AuraIcons.Link, null, tint = AuraGreen, modifier = Modifier.size(24.dp))
-        }
-        Spacer(Modifier.height(14.dp))
-        Text("还没有网站", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "轻点右下角 + 添加常去的网站，\n它会一直留在这里。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            lineHeight = 19.sp
-        )
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.size(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
     }
 }
 
@@ -348,10 +267,14 @@ private fun AddSiteDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加网站", fontWeight = FontWeight.Bold) },
+        title = { Text("添加网站", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column {
-                Text("输入网址，它会持久保存在你的空间里。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "输入网址，它会持久保存在你的空间里。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = text,
@@ -360,12 +283,14 @@ private fun AddSiteDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     leadingIcon = { Icon(AuraIcons.Link, null) },
-                    shape = RoundedCornerShape(28.dp),
+                    shape = AuraRadius.row,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { if (text.isNotBlank()) onAdd(text.trim()) }) { Text("添加") } },
+        confirmButton = {
+            TextButton(onClick = { if (text.isNotBlank()) onAdd(text.trim()) }) { Text("添加") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }
@@ -374,9 +299,13 @@ private fun AddSiteDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
 private fun DeleteConfirmDialog(site: SavedSite, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("删除「${site.title}」？", fontWeight = FontWeight.Bold) },
-        text = { Text("删除后可以随时重新添加。") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("删除", color = Color(0xFFFF3B30)) } },
+        title = { Text("删除「${site.title}」？", style = MaterialTheme.typography.titleLarge) },
+        text = { Text("删除后可以随时重新添加。", style = MaterialTheme.typography.bodyMedium) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("删除", color = MaterialTheme.colorScheme.error)
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }

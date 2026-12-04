@@ -2,116 +2,100 @@ package com.heasafe.aura.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeChild
+import com.heasafe.aura.ui.theme.LocalAuraGlass
 
 /**
- * iOS 27 Liquid Glass（Apple HIG Materials）：
- *  - regular 变体：真实背景模糊 + 亮度调整（Haze），用于内容上方的功能层；
- *  - clear 变体：高透 + 高光/折射边缘，用于媒体（视频/图片）上方；
- *  - 玻璃仅用于功能层（工具栏/TabBar/面板），内容层用标准材质。
- * 高光（specular）+ 发丝折射描边模拟玻璃边缘反光。
+ * 玻璃材质（Apple Liquid Glass 的功能化用法）。
+ *
+ * Apple HIG 的核心规则：**玻璃只属于功能层**（导航栏、工具栏、悬浮控件），
+ * "Do not apply glass to content" —— 列表与主要内容用标准材质，不用玻璃。
+ * 旧实现把每个列表容器都做成玻璃 + 高光 + 描边，这是「塑料感」的真正来源。
+ *
+ * 现在：
+ *  - [contentSurface] 列表/内容容器：标准材质（纯色 surface + 发丝边），无高光无模糊
+ *  - [hazeGlass] 导航栏/悬浮面板：真实背景模糊 + 投影
+ *  - [liquidGlass] 悬浮圆形按钮：高透 + 发丝边
  */
 
-private fun DrawScope.drawSpecular(dark: Boolean) {
-    // 顶部高光：玻璃上缘的反光 sheen
-    drawRect(
-        brush = Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (dark) 0.22f else 0.45f),
-                Color.White.copy(alpha = 0f)
-            ),
-            startY = 0f,
-            endY = size.height * 0.5f
-        ),
-        size = Size(size.width, size.height * 0.5f)
-    )
-    // 上缘一条更亮的折射边
-    drawRect(
-        color = Color.White.copy(alpha = if (dark) 0.18f else 0.65f),
-        size = Size(size.width, 1.dp.toPx())
-    )
-}
-
-/** clear 变体：高透玻璃 + 高光/折射边（媒体上方）。 */
+/** 内容层容器：标准材质。列表、设置项、防护项都用它。 */
 @Composable
-fun Modifier.liquidGlass(shape: Shape = CircleShape): Modifier {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val body = if (dark) {
-        Brush.verticalGradient(
-            listOf(Color(0xFFFFFFFF).copy(alpha = 0.10f), Color(0xFFFFFFFF).copy(alpha = 0.04f))
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.35f))
-        )
-    }
-    val edge = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.75f)
+fun Modifier.contentSurface(shape: Shape): Modifier {
+    val g = LocalAuraGlass.current
     return this
         .clip(shape)
-        .background(body)
-        .drawBehind { drawSpecular(dark) }
-        .border(0.5.dp, edge, shape)
+        .background(MaterialTheme.colorScheme.surface)
+        .border(0.5.dp, g.hairline, shape)
 }
 
-/** 内容层可用的半透明玻璃卡片：按当前 MaterialTheme 实际亮度取色（跟随应用内主题切换）。 */
+/**
+ * 行组容器：内容层用标准材质，不用玻璃（Apple: glass 不用于 content）。
+ * 名字保留 glassCard 以免改动所有调用点；实现指向 [contentSurface]。
+ */
 @Composable
-fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
-    // 用 colorScheme 背景亮度判断深浅，避免 isSystemInDarkTheme 不跟随应用内主题
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    // 深色用主题 surface 的蓝黑底，浅色保持纯白磨砂
-    val body = if (dark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
-    else Color.White.copy(alpha = 0.46f)
-    val edge = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f)
-    return this
-        .clip(shape)
-        .background(body)
-        .drawBehind { drawSpecular(dark) }
-        .border(0.5.dp, edge, shape)
-}
+fun Modifier.glassCard(shape: Shape): Modifier = contentSurface(shape)
 
-/** regular 变体：Haze 真实背景模糊 + 亮度 tint + 高光/折射边（内容上方）。 */
+/** 悬浮层玻璃（导航栏/面板）：真实背景模糊 + 投影。 */
 @Composable
-fun Modifier.hazeGlass(state: HazeState, shape: Shape = CircleShape): Modifier {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val base = if (dark) MaterialTheme.colorScheme.surface else Color.White
-    val edge = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f)
+fun Modifier.hazeGlass(state: HazeState, shape: Shape): Modifier {
+    val g = LocalAuraGlass.current
+    val base = if (g.isDark) Color(0xFF131A2C) else Color.White
     return this
-        // 柔和投影增强轮廓（浅色背景上玻璃边界更清晰）
         .shadow(
-            elevation = 10.dp, shape = shape, clip = false,
-            ambientColor = Color.Black.copy(alpha = if (dark) 0.35f else 0.07f),
-            spotColor = Color.Black.copy(alpha = if (dark) 0.45f else 0.10f)
+            elevation = 12.dp, shape = shape, clip = false,
+            ambientColor = Color.Black.copy(alpha = if (g.isDark) 0.40f else 0.06f),
+            spotColor = Color.Black.copy(alpha = if (g.isDark) 0.50f else 0.10f)
         )
-        // 先按形状裁剪（graphicsLayer 才能真正裁掉 hazeChild 的模糊层，clip 顺序在后会漏出矩形）
         .graphicsLayer { clip = true; this.shape = shape }
         .hazeChild(
             state = state,
             style = HazeStyle(
                 backgroundColor = base,
-                tint = HazeTint(base.copy(alpha = if (dark) 0.28f else 0.62f)),
-                blurRadius = 20.dp // ui-ux-pro-max: backdrop blur 10-20px 区间
+                tint = HazeTint(g.tint),
+                blurRadius = 24.dp
             )
         )
-        .drawBehind { drawSpecular(dark) }
-        .border(0.5.dp, edge, shape)
+        .drawBehind {
+            drawRect(color = g.specular, size = Size(size.width, 1.dp.toPx()))
+        }
+        .border(0.5.dp, g.edge, shape)
 }
+
+/** 媒体上方的高透玻璃（浏览页顶部工具层的圆形按钮）：不模糊，只做轻透 + 发丝边。 */
+@Composable
+fun Modifier.liquidGlass(shape: Shape): Modifier {
+    val g = LocalAuraGlass.current
+    return this
+        .clip(shape)
+        .background(g.tint.copy(alpha = if (g.isDark) 0.55f else 0.80f))
+        .drawBehind {
+            drawRect(color = g.specular, size = Size(size.width, 1.dp.toPx()))
+        }
+        .border(0.5.dp, g.edge, shape)
+}
+
+/** 兼容旧调用点（无 shape 参数的默认形态）。 */
+@Composable
+fun Modifier.glassCard(): Modifier = glassCard(com.heasafe.aura.ui.theme.AuraRadius.row)
+
+@Composable
+fun Modifier.liquidGlass(): Modifier = liquidGlass(androidx.compose.foundation.shape.CircleShape)
+
+@Composable
+fun Modifier.hazeGlass(state: HazeState): Modifier =
+    hazeGlass(state, com.heasafe.aura.ui.theme.AuraRadius.pill)

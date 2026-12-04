@@ -1,79 +1,132 @@
 package com.heasafe.aura.ui.theme
 
 import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Apple 风格系统色板
-val AuraBlue = Color(0xFF007AFF)
-val AuraIndigo = Color(0xFF5E5CE6)
-val AuraGreen = Color(0xFF34C759)
-val AuraOrange = Color(0xFFFF9500)
-val AuraRed = Color(0xFFFF3B30)
-val AuraTeal = Color(0xFF30B0C7)
+/**
+ * Aura 视觉世界：卡片目录 × 午夜珐琅蓝。
+ *
+ * 色彩策略 = Restrained：中性色 + 单一强调色（钴蓝）。状态色按「地铁线路图」语义使用：
+ * 绿=已保护、猩红=已拦截、琥珀=警告、钴蓝=当前选中。除此之外不出现装饰性彩色。
+ * 深色不是浅色的反相：深色是午夜珐琅蓝（带蓝的近黑），浅色是冷调纸白。
+ */
 
-private val LightColors = lightColorScheme(
-    primary = AuraBlue,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCEBFF),
-    secondary = AuraIndigo,
-    secondaryContainer = Color(0xFFE5E5FF),
-    tertiary = AuraTeal,
-    background = Color(0xFFF2F2F7),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onBackground = Color(0xFF1C1C1E),
-    onSurface = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFFC7C7CC),
-    error = AuraRed
-)
+// ── 状态语义色（浅/深两套，保证对比度） ──────────────────────────────
+val AuraBlue = Color(0xFF0A84FF)        // 钴蓝：选中 / 主操作
+val AuraGreen = Color(0xFF30D158)       // 绿：已保护
+val AuraRed = Color(0xFFFF453A)         // 猩红：已拦截 / 危险
+val AuraOrange = Color(0xFFFF9F0A)      // 琥珀：警告
+val AuraTeal = Color(0xFF64D2FF)        // 青：信息
+
+// 兼容旧引用（浏览页图标着色）
+val AuraIndigo = AuraBlue
+
+// ── 深色：午夜珐琅蓝 ────────────────────────────────────────────────
+private val MidnightEnamel = Color(0xFF0A0F1E)     // 底
+private val MidnightSurface = Color(0xFF131A2C)    // 容器
+private val MidnightSurfaceHigh = Color(0xFF1B2438) // 抬升容器
+private val MidnightHairline = Color(0xFF28324A)   // 发丝分隔线
+private val MidnightText = Color(0xFFF2F5FA)
+private val MidnightTextDim = Color(0xFF93A0BC)    // 次级文字（对底 6.4:1）
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF6BA9FF),
-    onPrimary = Color(0xFF04121F),
-    primaryContainer = Color(0xFF1B3A63),
-    onPrimaryContainer = Color(0xFFD6E6FF),
-    secondary = Color(0xFF9E9BFF),
-    secondaryContainer = Color(0xFF2B2B55),
-    onSecondaryContainer = Color(0xFFE3E2FF),
-    tertiary = Color(0xFF5FD3E8),
-    // 深空蓝黑：与 auraBackground 渐变同色系，避免纯黑死板
-    background = Color(0xFF0B1020),
-    surface = Color(0xFF141B30),
-    surfaceVariant = Color(0xFF222A44),
-    onBackground = Color(0xFFF1F4FB),
-    onSurface = Color(0xFFE8ECF6),
-    onSurfaceVariant = Color(0xFF98A2C0),
-    outline = Color(0xFF39415E),
-    outlineVariant = Color(0xFF262E48),
-    error = Color(0xFFFF6B63)
+    primary = AuraBlue,
+    onPrimary = Color(0xFF00182E),
+    primaryContainer = Color(0xFF0E2A4A),
+    onPrimaryContainer = Color(0xFFCFE6FF),
+    secondary = Color(0xFF8FB8FF),
+    secondaryContainer = MidnightSurfaceHigh,
+    onSecondaryContainer = MidnightText,
+    tertiary = AuraTeal,
+    background = MidnightEnamel,
+    onBackground = MidnightText,
+    surface = MidnightSurface,
+    onSurface = MidnightText,
+    surfaceVariant = MidnightSurfaceHigh,
+    onSurfaceVariant = MidnightTextDim,
+    outline = MidnightHairline,
+    outlineVariant = Color(0xFF1F283C),
+    error = AuraRed,
+    onError = Color(0xFF2A0604)
 )
+
+// ── 浅色：冷调纸白 ──────────────────────────────────────────────────
+private val PaperWhite = Color(0xFFF7F8FA)
+private val PaperSurface = Color(0xFFFFFFFF)
+private val PaperSurfaceHigh = Color(0xFFEFF1F5)
+private val PaperHairline = Color(0xFFDDE1E8)
+private val PaperText = Color(0xFF10131A)
+private val PaperTextDim = Color(0xFF5B6472)       // 次级文字（对底 6.1:1）
+
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF0066D6),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCEBFF),
+    onPrimaryContainer = Color(0xFF00254A),
+    secondary = Color(0xFF0066D6),
+    secondaryContainer = PaperSurfaceHigh,
+    onSecondaryContainer = PaperText,
+    tertiary = Color(0xFF0077A8),
+    background = PaperWhite,
+    onBackground = PaperText,
+    surface = PaperSurface,
+    onSurface = PaperText,
+    surfaceVariant = PaperSurfaceHigh,
+    onSurfaceVariant = PaperTextDim,
+    outline = PaperHairline,
+    outlineVariant = Color(0xFFE8EBF0),
+    error = Color(0xFFD1291E),
+    onError = Color.White
+)
+
+/** 玻璃材质参数：随主题切换，组件从这里取值而不是各自判断深浅。 */
+data class AuraGlass(
+    val isDark: Boolean,
+    val tint: Color,          // 玻璃底色（半透明）
+    val edge: Color,          // 0.5dp 发丝描边
+    val specular: Color,      // 顶部高光
+    val hairline: Color,      // 组内分隔线
+    val textDim: Color
+)
+
+val LocalAuraGlass = staticCompositionLocalOf {
+    AuraGlass(false, Color.White, Color.White, Color.White, PaperHairline, PaperTextDim)
+}
 
 @Composable
 fun AuraTheme(
-    darkTheme: Boolean = false, // 浅色液态玻璃：靠背景氛围光斑 + 半透明磨砂呈现玻璃感
-    dynamicColor: Boolean = false, // 默认关闭，保持定制造品牌观感
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val colors = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> DarkColors
-        else -> LightColors
+    val colors = if (darkTheme) DarkColors else LightColors
+    val glass = if (darkTheme) {
+        AuraGlass(
+            isDark = true,
+            tint = MidnightSurface.copy(alpha = 0.62f),
+            edge = Color.White.copy(alpha = 0.10f),
+            specular = Color.White.copy(alpha = 0.07f),
+            hairline = MidnightHairline,
+            textDim = MidnightTextDim
+        )
+    } else {
+        AuraGlass(
+            isDark = false,
+            tint = Color.White.copy(alpha = 0.72f),
+            edge = Color(0xFF10131A).copy(alpha = 0.08f),
+            specular = Color.White.copy(alpha = 0.9f),
+            hairline = PaperHairline,
+            textDim = PaperTextDim
+        )
     }
 
     val view = LocalView.current
@@ -89,10 +142,12 @@ fun AuraTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colors,
-        typography = AuraTypography,
-        shapes = AuraShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalAuraGlass provides glass) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = AuraTypography,
+            shapes = AuraShapes,
+            content = content
+        )
+    }
 }

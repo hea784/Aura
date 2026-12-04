@@ -1,30 +1,39 @@
 package com.heasafe.aura.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.heasafe.aura.ui.theme.AuraRadius
+import com.heasafe.aura.ui.theme.AuraGreen
+import com.heasafe.aura.ui.theme.LocalAuraGlass
 
-/** Apple 风格分段控件（胶囊 + 选中态）。 */
+/**
+ * 控件词汇：分段控件与开关。全应用只用这一套形状与动效，
+ * 避免同一个「选择」操作在不同页面长得不一样。
+ */
+
+/** 分段控件：胶囊轨道 + 选中段填充（Material 3 segmented button 的语义，玻璃轨道）。 */
 @Composable
 fun <T> SegmentedControl(
     items: List<Pair<T, String>>,
@@ -32,31 +41,33 @@ fun <T> SegmentedControl(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val g = LocalAuraGlass.current
     Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
-            .padding(3.dp)
+        modifier
+            .clip(AuraRadius.pill)
+            .background(
+                if (g.isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .padding(2.dp)
     ) {
         items.forEach { (value, label) ->
             val isSelected = value == selected
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(50))
+                    .height(32.dp)
+                    .clip(AuraRadius.pill)
                     .background(if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .then(
-                        if (isSelected) Modifier.border(
-                            0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(50)
-                        ) else Modifier
-                    )
-                    .clickable { onSelect(value) },
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onSelect(value) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (isSelected) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -66,58 +77,41 @@ fun <T> SegmentedControl(
     }
 }
 
-/** 开关行：iOS 风格。 */
+/** 开关：Material 3 开关语义（拇指在轨道内滑动 + 勾选标记），尺寸符合 48dp 触控要求。 */
 @Composable
-fun ToggleRow(
-    title: String,
-    subtitle: String? = null,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    icon: ImageVector? = null,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            Icon(
-                icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(end = 14.dp).size(22.dp)
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        IOSSwitch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-fun IOSSwitch(
+fun AuraSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // 关闭态轨道跟随主题（深色下用 surfaceVariant，避免浅灰在蓝黑底上刺眼）
-    val trackColor = if (checked) Color(0xFF34C759) else MaterialTheme.colorScheme.surfaceVariant
+    val trackWidth = 52.dp
+    val trackHeight = 32.dp
+    val thumbSize = 28.dp
+    val travel = trackWidth - thumbSize - 4.dp
+    val offset by animateFloatAsState(
+        targetValue = if (checked) with(LocalDensity.current) { travel.toPx() } else 0f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f),
+        label = "switch-thumb"
+    )
     Box(
-        modifier = modifier
-            .size(width = 51.dp, height = 31.dp)
+        modifier
+            .size(width = trackWidth, height = trackHeight)
             .clip(CircleShape)
-            .background(trackColor)
-            .clickable { onCheckedChange(!checked) }
+            .background(
+                if (checked) AuraGreen
+                else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onCheckedChange(!checked) }
             .padding(2.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        contentAlignment = Alignment.CenterStart
     ) {
         Box(
             Modifier
-                .size(27.dp)
+                .offset { androidx.compose.ui.unit.IntOffset(offset.toInt(), 0) }
+                .size(thumbSize)
                 .clip(CircleShape)
                 .background(Color.White)
         )

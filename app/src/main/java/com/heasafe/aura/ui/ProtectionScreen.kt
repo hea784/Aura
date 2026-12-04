@@ -1,152 +1,134 @@
 package com.heasafe.aura.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.heasafe.aura.ui.components.AuraIcons
-import com.heasafe.aura.ui.components.glassCard
+import com.heasafe.aura.ui.components.AuraRow
+import com.heasafe.aura.ui.components.AuraSpace
+import com.heasafe.aura.ui.components.GroupTitle
+import com.heasafe.aura.ui.components.PageHeader
+import com.heasafe.aura.ui.components.RowDivider
+import com.heasafe.aura.ui.components.RowGroup
+import com.heasafe.aura.ui.components.SectionSpacer
+import com.heasafe.aura.ui.components.TightSpacer
 import com.heasafe.aura.ui.theme.AuraGreen
+import com.heasafe.aura.ui.theme.AuraTeal
 
-/** 防护页 — iOS 分组列表：大标题 + 状态摘要 + 防护项列表。 */
+/**
+ * 防护页 —— 状态头 + 行组。
+ *
+ * 旧版把「状态摘要」「查看日志」「六项防护」拆成三张独立卡片，
+ * 视觉上三块各自为政；现在聚合为：页头一行状态 + 一个「防护项」行组 + 一个「记录」行组。
+ */
 @Composable
-fun ProtectionScreen(viewModel: AuraViewModel, onOpenLogs: () -> Unit, modifier: Modifier = Modifier) {
+fun ProtectionScreen(
+    viewModel: AuraViewModel,
+    onOpenLogs: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val events by viewModel.securityLog.events.collectAsStateWithLifecycle()
 
-    Column(
-        modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 120.dp)
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = AuraSpace.page, end = AuraSpace.page,
+            top = AuraSpace.top, bottom = AuraSpace.bottom
+        )
     ) {
-        Text("你的上网安全，时刻在线", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(20.dp))
-
-        // 状态摘要行
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .glassCard()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(AuraGreen.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(AuraIcons.Check, null, tint = AuraGreen, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("全部防护已开启", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text("本次会话拦截 ${events.size} 次风险", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        item {
+            PageHeader(
+                title = "防护",
+                status = if (events.isEmpty()) "全部开启" else "已拦截 ${events.size} 次",
+                statusIcon = AuraIcons.Check
+            )
+            TightSpacer()
         }
 
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .glassCard()
-                .clickable(onClick = onOpenLogs)
-                .padding(horizontal = 16.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(AuraIcons.List, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Text("查看完整日志", fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Icon(AuraIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
-        }
-
-        Spacer(Modifier.height(28.dp))
-        Text(
-            "已启用的防护", style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.6.sp
-        )
-        Spacer(Modifier.height(8.dp))
-
-        val protections = listOf(
-            "仅允许 HTTP / HTTPS" to "阻止 file、javascript、data 等危险协议",
-            "本地与内网地址拦截" to "拒绝 localhost、环回与私有地址",
-            "跟踪器域名拦截" to "阻止广告与行为追踪脚本",
-            "Cookie 与存储隔离" to "退出即清除，不保留登录态",
-            "权限请求全部拒绝" to "摄像头、麦克风、定位与文件选择",
-            "下载与弹窗拦截" to "阻止可疑文件与页面弹窗"
-        )
-
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .glassCard()
-        ) {
-            protections.forEachIndexed { index, (title, desc) ->
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 13.dp, end = 16.dp, bottom = 13.dp)) {
-                    Box(
-                        Modifier.size(8.dp).clip(CircleShape).background(AuraGreen)
-                            .align(Alignment.Top)
-                            .padding(top = 6.dp)
+        item {
+            GroupTitle("拦截项")
+            RowGroup {
+                PROTECTIONS.forEachIndexed { index, (title, desc) ->
+                    if (index > 0) RowDivider()
+                    AuraRow(
+                        title = title,
+                        subtitle = desc,
+                        icon = PROTECTION_ICONS[index],
+                        iconTint = AuraGreen
                     )
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(title, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-                        Spacer(Modifier.height(2.dp))
-                        Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            SectionSpacer()
+        }
+
+        item {
+            GroupTitle("记录")
+            RowGroup {
+                AuraRow(
+                    title = "完整日志",
+                    subtitle = if (events.isEmpty()) "本次会话暂无事件"
+                    else "本次会话 ${events.size} 条 · 含历史记录",
+                    icon = AuraIcons.List,
+                    iconTint = AuraTeal,
+                    onClick = onOpenLogs,
+                    trailing = {
+                        androidx.compose.material3.Icon(
+                            AuraIcons.ChevronRight, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.height(18.dp)
+                        )
                     }
-                }
-                if (index < protections.lastIndex) {
-                    Box(
-                        Modifier.fillMaxWidth().padding(start = 38.dp).height(0.5.dp)
-                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                    )
-                }
+                )
             }
         }
 
         if (events.isNotEmpty()) {
-            Spacer(Modifier.height(28.dp))
-            Text(
-                "最近拦截", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.6.sp
-            )
-            Spacer(Modifier.height(8.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .glassCard()
-                    .padding(16.dp)
-            ) {
-                events.take(10).forEach { e ->
-                    Text("• ${e.detail}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 3.dp))
+            item {
+                SectionSpacer()
+                GroupTitle("最近")
+                RowGroup {
+                    events.take(5).forEachIndexed { index, e ->
+                        if (index > 0) RowDivider()
+                        AuraRow(
+                            title = e.detail,
+                            icon = when (e.type) {
+                                com.heasafe.aura.security.SecurityLog.Event.Type.TRACKER -> AuraIcons.Block
+                                com.heasafe.aura.security.SecurityLog.Event.Type.BLOCKED_URL -> AuraIcons.Shield
+                                else -> AuraIcons.Check
+                            },
+                            iconTint = when (e.type) {
+                                com.heasafe.aura.security.SecurityLog.Event.Type.TRACKER ->
+                                    MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private val PROTECTIONS = listOf(
+    "仅 HTTP / HTTPS" to "阻止 file、javascript、data 等协议",
+    "本地与内网地址拦截" to "拒绝 localhost、环回与私有地址",
+    "跟踪器与广告拦截" to "阻止广告网络与行为追踪脚本",
+    "Cookie 与存储隔离" to "退出即清除，不保留登录态",
+    "权限请求全部拒绝" to "摄像头、麦克风、定位与文件选择",
+    "下载与弹窗拦截" to "阻止可疑文件与页面弹窗"
+)
+
+private val PROTECTION_ICONS = listOf(
+    AuraIcons.Shield, AuraIcons.Block, AuraIcons.Block,
+    AuraIcons.Check, AuraIcons.Shield, AuraIcons.Block
+)

@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -57,6 +58,8 @@ import com.heasafe.aura.ui.components.AuraIcons
 import com.heasafe.aura.ui.components.LiquidIconButton
 import com.heasafe.aura.ui.components.SegmentedControl
 import com.heasafe.aura.ui.components.liquidGlass
+import com.heasafe.aura.ui.components.contentSurface
+import com.heasafe.aura.ui.theme.AuraRadius
 import com.heasafe.aura.ui.components.liquidChromeEnter
 import com.heasafe.aura.ui.components.liquidChromeExit
 import com.heasafe.aura.ui.components.liquidMenuEnter
@@ -185,24 +188,33 @@ fun BrowseScreen(
             Modifier
                 .fillMaxWidth()
                 .blur(chromeBlur.dp)
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 20.dp)
+                // HIG：导航栏本身透明，只有控件组是玻璃。旧版的整片渐变遮罩是糖果风残留。
+                .padding(start = 12.dp, top = 12.dp, end = 12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassCircleButton(icon = AuraIcons.ChevronLeft) { onClose() }
+                GlassCircleButton(icon = AuraIcons.ChevronLeft, contentDescription = "返回") { onClose() }
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(siteTitle, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+                // 站点标题组：玻璃胶囊承载标题与域名，与两侧圆形按钮同属功能层
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(AuraRadius.pill)
+                        .liquidGlass(AuraRadius.pill)
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
                     Text(
-                        url.replace("https://", "").replace("http://", "").take(42),
-                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+                        siteTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        url.removePrefix("https://").removePrefix("http://"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 GlassCircleButton(icon = AuraIcons.Shield, tint = AuraGreen) { showSecurityPanel = true }
@@ -242,8 +254,8 @@ fun BrowseScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                        .clip(AuraRadius.row)
+                        .contentSurface(AuraRadius.row)
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -252,7 +264,11 @@ fun BrowseScreen(
                         tint = com.heasafe.aura.ui.theme.AuraBlue, modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(hint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
@@ -325,9 +341,10 @@ fun BrowseScreen(
 private fun GlassCircleButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    contentDescription: String = "",
     onClick: () -> Unit
 ) {
-    LiquidIconButton(icon = icon, contentDescription = "", tint = tint, onClick = onClick)
+    LiquidIconButton(icon = icon, contentDescription = contentDescription, tint = tint, onClick = onClick)
 }
 
 @Composable
@@ -336,8 +353,8 @@ private fun BoxScope.BlockedToast(reason: String, onDismiss: () -> Unit) {
         Modifier
             .align(Alignment.TopCenter)
             .padding(top = 130.dp, start = 20.dp, end = 20.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xFFFF3B30).copy(alpha = 0.92f))
+            .clip(RoundedCornerShape(14.dp))
+            .background(com.heasafe.aura.ui.theme.AuraRed.copy(alpha = 0.92f))
             .clickable(onClick = onDismiss)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -357,7 +374,7 @@ private fun EnhancePanel(
     Column(
         Modifier
             .fillMaxWidth()
-            .liquidGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .liquidGlass(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -406,7 +423,7 @@ private fun SecurityPanel(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(20.dp)
         ) {
@@ -427,7 +444,7 @@ private fun SecurityPanel(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
                     .clickable { onToggleSiteAds(!adsAllowed) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
