@@ -1,6 +1,7 @@
 package com.heasafe.aura.security
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,6 +55,74 @@ class TrackerBlocklistTest {
             TrackerBlocklist.shouldBlock(
                 "https://cdn.news.example.com/assets/app.js",
                 siteHost = "news.example.com"
+            )
+        )
+    }
+
+    @Test
+    fun videoKillingRulesAreDroppedAtParseTime() {
+        // 根因：规则库里 P googlevideo.com/videoplayback? 和 D googleapis.com
+        // 会杀掉全部 YouTube 正片流 / 字体 / API。必须在解析阶段就丢弃。
+        val parsed = TrackerBlocklist.parseRulesForTest(
+            listOf(
+                "P googlevideo.com/videoplayback?",
+                "P youtube.com/youtubei/v1/player/ad_break", // 真正的贴片广告路径，保留
+                "D googleapis.com",
+                "D pagead2.googlesyndication.com",           // 真正的广告域，保留
+                "A imasdk.googleapis.com"
+            )
+        )
+        assertFalse("视频流规则必须丢弃", parsed.paths["googlevideo.com"]?.contains("videoplayback?") == true)
+        assertTrue("贴片广告规则必须保留", parsed.paths["youtube.com"]?.contains("youtubei/v1/player/ad_break") == true)
+        assertFalse("googleapis 整域规则必须丢弃", parsed.domains.contains("googleapis.com"))
+        assertTrue("精确广告域必须保留", parsed.domains.contains("pagead2.googlesyndication.com"))
+        assertTrue("例外规则保留", parsed.allows.contains("imasdk.googleapis.com"))
+    }
+
+    @Test
+    fun videoStreamRequestsBypassBlocking() {
+        // 真回归：把致命规则灌进全局状态，验证运行时白名单 + 解析期过滤双层修复。
+        val videoUrl = "https://rr3---sn-abc.googlevideo.com/videoplayback?expire=123&id=o-xxx"
+        val fontUrl = "https://fonts.googleapis.com/css2?family=Roboto"
+
+        // 灌入「未过滤的原始规则」：P videoplayback? 和 D googleapis.com 都在全局生效。
+        // 此时字体必然被 D 规则拦；视频流靠 isMediaStream 白名单放行。
+        val prev = TrackerBlocklist.overwriteRawRulesForTest(
+            domains = setOf("googleapis.com"),
+            paths = mapOf("googlevideo.com" to listOf("videoplayback?"))
+        )
+        try {
+            assertNotNull("原始 D googleapis.com 规则下字体应被拦（证明测试有效）",
+                TrackerBlocklist.shouldBlock(fontUrl, siteHost = "www.youtube.com"))
+            assertNull("$videoUrl 视频流靠白名单必须放行",
+                TrackerBlocklist.shouldBlock(videoUrl, siteHost = "www.youtube.com"))
+        } finally {
+            TrackerBlocklist.restoreState(prev)
+        }
+
+        // 走真实 parseLine：致命规则被过滤后，字体与视频流都放行，广告域仍拦。
+        val prev2 = TrackerBlocklist.swapRulesForTest(
+            listOf("P googlevideo.com/videoplayback?", "D googleapis.com", "D pagead2.googlesyndication.com")
+        )
+        try {
+            assertNull("$fontUrl 解析期过滤后字体不应被误杀",
+                TrackerBlocklist.shouldBlock(fontUrl, siteHost = "www.youtube.com"))
+            assertNull("$videoUrl 视频流不应被拦截",
+                TrackerBlocklist.shouldBlock(videoUrl, siteHost = "www.youtube.com"))
+            assertNotNull("真正的广告域仍应被拦",
+                TrackerBlocklist.shouldBlock("https://pagead2.googlesyndication.com/pagead/x.js", siteHost = "www.youtube.com"))
+        } finally {
+            TrackerBlocklist.restoreState(prev2)
+        }
+    }
+
+    @Test
+    fun mediaSegmentPathsAreNotAdMarkers() {
+        // 分片媒体的 .ts/.m4s 路径属于视频内容，启发式不能当成广告路径
+        assertNull(
+            TrackerBlocklist.shouldBlock(
+                "https://cdn.example-video.com/2024/12/seg-123.ts",
+                siteHost = "example-video.com"
             )
         )
     }

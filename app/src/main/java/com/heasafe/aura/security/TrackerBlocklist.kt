@@ -76,7 +76,13 @@ object TrackerBlocklist {
         if (line.isEmpty() || line.startsWith("#")) return
         if (line.length < 3) return
         when (line[0]) {
-            'D' -> if (line.length > 2) d.add(line.substring(2).trim().lowercase())
+            'D' -> {
+                val domain = line.substring(2).trim().lowercase()
+                // 上游规则里 D googleapis.com 这类整域规则会连带拦掉 CDN / 字体 / 播放 API，
+                // 是本应用「网站能打开但视频/字体加载不出来」的根因。过滤掉，
+                // 真正的广告端点在规则库里都有精确子域条目（如 pagead2、googlesyndication）。
+                if (domain.isNotBlank() && domain !in UNSAFE_WHOLE_DOMAINS) d.add(domain)
+            }
             'A' -> if (line.length > 2) a.add(line.substring(2).trim().lowercase())
             'P' -> run {
                 val body = line.substring(2).trim().lowercase()
@@ -84,7 +90,7 @@ object TrackerBlocklist {
                 if (idx > 0) {
                     val host = body.substring(0, idx)
                     val prefix = body.substring(idx + 1)
-                    if (host.contains('.') && prefix.isNotEmpty()) {
+                    if (host.contains('.') && prefix.isNotEmpty() && !isVideoStreamPath(host, prefix)) {
                         p.getOrPut(host) { mutableListOf() }.add(prefix)
                     }
                 }
@@ -93,9 +99,80 @@ object TrackerBlocklist {
         }
     }
 
+    /** 上游规则里会误伤核心服务的整域条目（保留精确子域广告规则，去掉这些过宽的）。 */
+    private val UNSAFE_WHOLE_DOMAINS = setOf(
+        "googleapis.com" // 含 fonts./www./youtubei 等合法服务；广告端点用精确子域规则拦
+    )
+
+    /**
+     * 规则库里 P googlevideo.com/videoplayback? 本意是拦贴片广告，
+     * 但 YouTube 所有正片都是 videoplayback?...，生效即全站视频黑屏。丢弃。
+     */
+    private fun isVideoStreamPath(host: String, prefix: String): Boolean =
+        host == "googlevideo.com" && prefix == "videoplayback?"
+
     fun reload(context: Context) {
         synchronized(this) { loaded = false }
         load(context)
+    }
+
+    /**
+     * 测试注入用：走与真实 load() 完全相同的 parseLine，写入全局规则集。
+     * 返回调用前的状态，测试结束后用 [restoreState] 恢复，避免污染其它用例。
+     */
+    internal fun swapRulesForTest(rules: List<String>): RuleState {
+        val prev = RuleState(domainSet, allowSet, pathIndex)
+        val d = HashSet<String>(); val a = HashSet<String>(); val p = HashMap<String, MutableList<String>>()
+        rules.forEach { parseLine(it, d, a, p) }
+        domainSet = d; allowSet = a; pathIndex = p
+        return prev
+    }
+
+    internal fun restoreState(s: RuleState) {
+        domainSet = s.domains.toHashSet(); allowSet = s.allows.toHashSet()
+        pathIndex = HashMap<String, MutableList<String>>().also { p ->
+            s.paths.forEach { (k, v) -> p[k] = v.toMutableList() }
+        }
+    }
+
+    data class RuleState(
+        val domains: Set<String>,
+        val allows: Set<String>,
+        val paths: Map<String, List<String>>
+    )
+
+    /**
+     * 测试对照用：不经 parseLine 过滤，把原始 D/P 规则直接写进全局状态。
+     * 用于证明「若没有修复，视频流/字体确实会被拦」，避免假绿灯测试。
+     */
+    internal fun overwriteRawRulesForTest(domains: Set<String>, paths: Map<String, List<String>>): RuleState {
+        val prev = RuleState(domainSet, allowSet, pathIndex)
+        domainSet = domains.toHashSet()
+        pathIndex = HashMap<String, MutableList<String>>().also { p ->
+            paths.forEach { (k, v) -> p[k] = v.toMutableList() }
+        }
+        return prev
+    }
+
+    /** 测试注入用：只解析成局部结果，用于断言规则被丢弃/保留。 */
+    internal fun parseRulesForTest(rules: List<String>): RuleState {
+        val d = HashSet<String>(); val a = HashSet<String>(); val p = HashMap<String, MutableList<String>>()
+        rules.forEach { parseLine(it, d, a, p) }
+        return RuleState(d, a, p)
+    }
+
+    /**
+     * 视频流硬白名单：只放行明确的「流媒体 CDN 域名 + 流媒体端点」组合，
+     * 用于兜底规则库里误杀正片的条目（如 P googlevideo.com/videoplayback?）。
+     * 刻意保持极小：不放行通用路径（/video、/player），避免给广告开后门。
+     */
+    private fun isMediaStream(host: String, path: String): Boolean {
+        val lowerPath = path.substringBefore('?').lowercase()
+        return when {
+            host == "googlevideo.com" || host.endsWith(".googlevideo.com") ->
+                lowerPath == "/videoplayback"
+            else -> false
+        }
     }
 
     /** 返回命中的规则标识；null = 放行。siteHost = 当前站点主 host，用于防止启发式误伤站内资源。 */
@@ -106,6 +183,11 @@ object TrackerBlocklist {
         val host = m.groupValues[1].substringBefore(':')
         // P 规则只关心路径段，必须取捕获组而非整个匹配串
         val path = PATH_REGEX.find(lower)?.groupValues?.get(1)?.ifEmpty { "/" } ?: "/"
+
+        // 媒体流硬白名单：视频/音频的流请求是站点核心内容，不能被任何规则误伤。
+        // 规则库里 P googlevideo.com/videoplayback? 本意是拦贴片广告，但 YouTube 的
+        // 所有正片流都是同一路径，一旦 P 规则生效就会全站视频黑屏。
+        if (isMediaStream(host, path)) return null
 
         if (matchesAllow(host)) return null
         if (matchesDomain(host)) return host
