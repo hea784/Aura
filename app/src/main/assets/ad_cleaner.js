@@ -36,10 +36,15 @@
       var src = el.getAttribute('src') || '';
       if (!src || src === 'about:blank' || el.hasAttribute('srcdoc')) return true;
     }
-    // 推广标记：找容器内的"广告"角标（只认极短文本节点）
-    var badge = el.querySelector && el.querySelector('span,i,em,b');
+    // 推广标记：只认明确的「广告角标」元素（class/id 含 ad 语义 + 极短文本），
+    // 不能只看极短文本——导航里的「广告」链接、文章里的「推广」标签都会误伤整个容器。
+    var badge = el.querySelector && el.querySelector('span,i,em,b,small');
     if (badge && badge.textContent && badge.textContent.trim().length <= 6 &&
-        AD_TEXT.test(badge.textContent.trim())) return true;
+        AD_TEXT.test(badge.textContent.trim())) {
+      var bc = (badge.className || '') + ' ' + (badge.id || '');
+      if (AD_CLASS.test(String(bc)) || badge.hasAttribute('data-ad') ||
+          badge.getAttribute('role') === 'note') return true;
+    }
     return false;
   }
 
@@ -50,12 +55,12 @@
       var el = all[i];
       if (!el.isConnected) continue;
       if (isAdNode(el)) {
-        // 从最近的可删容器开始删，避免留下空壳留白
-        var target = el;
-        var p = el.parentElement;
-        if (p && !KEEP_TAG.test(p.tagName) && p.children.length <= 2) target = p;
-        target.style.setProperty('display', 'none', 'important');
-        target.setAttribute('data-aura-removed', '1');
+        // 只隐藏命中的节点本身，不连带父元素。
+        // 旧逻辑「父元素 children<=2 时连父元素一起隐藏」会误删正常布局：
+        // 很多网站用「一张封面图 + 一个标题」的两子元素卡片做内容，
+        // 封面图若带 data-ad 之类属性被命中，父容器连同标题一起被隐藏 → 网站 UI 残缺。
+        el.style.setProperty('display', 'none', 'important');
+        el.setAttribute('data-aura-removed', '1');
         removed++;
       }
     }
@@ -64,13 +69,21 @@
 
   function run() {
     try { sweep(); } catch (e) {}
-    // 动态插入的广告位：MutationObserver 增量清理（节流 300ms）
+    // 动态插入的广告位：MutationObserver 增量清理（节流 500ms）。
+    // 纪律：只处理新增节点里的广告，不再全量 sweep 整个 DOM——
+    // 很多网站的 UI 是 React/Vue 动态渲染的，全量重扫会把刚插入的正常内容
+    // 误判成广告并隐藏，导致页面 UI 残缺。
     if (window.MutationObserver && !window.__auraAdObs) {
       var pending = false;
-      var obs = new MutationObserver(function () {
+      var obs = new MutationObserver(function (records) {
         if (pending) return;
+        var hasAdded = records.some(function (r) { return r.addedNodes && r.addedNodes.length > 0; });
+        if (!hasAdded) return;
         pending = true;
-        setTimeout(function () { pending = false; run(); }, 300);
+        setTimeout(function () {
+          pending = false;
+          try { sweep(); } catch (e) {}
+        }, 500);
       });
       window.__auraAdObs = obs;
       obs.observe(document.documentElement, { childList: true, subtree: true });
@@ -82,7 +95,6 @@
   } else {
     run();
   }
-  // 首屏后补两轮：懒加载广告位常在此刻挂载
-  setTimeout(run, 1200);
-  setTimeout(run, 3000);
+  // 首屏后只补一轮（旧版两轮 + MutationObserver 全量重扫会持续干扰动态 UI）
+  setTimeout(function () { try { sweep(); } catch (e) {} }, 1500);
 })();

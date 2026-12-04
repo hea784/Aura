@@ -142,6 +142,40 @@ class TrackerBlocklistTest {
     }
 
     @Test
+    fun cosmeticSelectorsMustNotBeSiteAgnosticIds() {
+        // 根因：cosmetic.txt 的 2500 条是从 EasyList 提取的通用 ID（#AD_160、#AC_ad…），
+        // 丢失了原规则的站点限定。全局 display:none 会误伤任何网站中同名的正常布局容器，
+        // 是「有些网站 UI 界面被破坏」的系统性根因。
+        val raw = listOf(
+            "#AD_160", "#AC_ad", "#foot-ad2-wrap", "#adsbygoogle",
+            "#div-gpt-ad-1234567890-0", "#google_ads_iframe_1234_0",
+            ".ad-banner", ".header", ".content", "[data-ad-slot]", "img[src*=ads]"
+        )
+        val safe = TrackerBlocklist.sanitizeCosmetic(raw)
+        assertTrue("通用 ID #AD_160 必须被剔除", !safe.contains("#AD_160"))
+        assertTrue("通用 ID #AC_ad 必须被剔除", !safe.contains("#AC_ad"))
+        assertTrue("高置信度 ID #adsbygoogle 保留", safe.contains("#adsbygoogle"))
+        assertTrue("Google 广告前缀 ID 保留（带数字后缀）", safe.contains("#div-gpt-ad-1234567890-0"))
+        assertTrue("Google 广告前缀 ID 保留（带数字后缀）", safe.contains("#google_ads_iframe_1234_0"))
+        assertTrue("广告 class 保留", safe.contains(".ad-banner"))
+        assertTrue("无广告语义的 .header 剔除", !safe.contains(".header"))
+        assertTrue("属性选择器保留", safe.contains("[data-ad-slot]"))
+    }
+
+    @Test
+    fun realCosmeticAssetIsSanitized() {
+        // 用真实 assets 验证：2500 条通用 ID 不得整批进入全局注入集合。
+        val asset = java.io.File("src/main/assets/cosmetic.txt")
+        assertTrue("assets/cosmetic.txt 应存在", asset.exists())
+        val raw = asset.readLines().filter { it.isNotBlank() }
+        assertTrue("规则库应有足够样本", raw.size > 100)
+        val safe = TrackerBlocklist.sanitizeCosmetic(raw)
+        assertTrue("通用 ID 必须被剔除", !safe.contains("#AD_160"))
+        assertTrue("通用 ID 必须被剔除", !safe.contains("#AC_ad"))
+        assertTrue("全局注入的选择器必须收敛（原 ${raw.size} 条 → ${safe.size} 条）", safe.size < 60)
+    }
+
+    @Test
     fun cosmeticCssHasBuiltinSelectors() {
         val css = TrackerBlocklist.cosmeticCss()
         assertTrue(css.startsWith("html body "))

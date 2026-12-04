@@ -57,7 +57,11 @@ object TrackerBlocklist {
 
                 val cosFile = java.io.File(context.filesDir, "cosmetic.txt")
                 val cosStream = if (cosFile.exists()) cosFile.inputStream() else context.assets.open("cosmetic.txt")
-                cosmetic = cosStream.bufferedReader().useLines { s -> s.filter { it.isNotBlank() }.take(COSMETIC_LIMIT).toList() }
+                val raw = cosStream.bufferedReader().useLines { s -> s.filter { it.isNotBlank() }.take(COSMETIC_LIMIT).toList() }
+                // 关键：从规则库提取的通用 ID（#AD_160 / #AC_ad…）丢失了站点限定，
+                // 全局 display:none 会误伤任何网站里同名的正常布局容器 → 网站 UI 被破坏。
+                // 只放行明确的广告选择器；通用 ID 不进入全局注入。
+                cosmetic = sanitizeCosmetic(raw)
                 loaded = true
             } catch (_: Exception) {
                 loaded = true
@@ -254,6 +258,61 @@ object TrackerBlocklist {
         // 视频贴片广告容器
         ".video-ads", ".preroll", ".midroll", ".ima-ad-container", ".ytp-ad-module",
         ".ytp-ad-overlay-container", ".video-ad-container"
+    )
+
+    /**
+     * 全局 cosmetic 选择器的安全过滤。
+     *
+     * 根因：assets/cosmetic.txt 里的 2500 条选择器是从 EasyList 提取的**通用 ID**
+     * （#AC_ad / #AD_160 / #foot-ad2-wrap…），原规则带站点限定（example.com##...），
+     * 提取时域名丢失。把它们无差别 display:none 到每个网站，会误伤任何站点里
+     * 恰好同名的正常布局容器 —— 这是「有些网站 UI 没恢复」的系统性根因。
+     *
+     * 放行策略（保守）：
+     *  - class 选择器（.ad-banner 等）：带语义词，误伤概率低 → 放行
+     *  - 属性选择器（[data-ad-slot] 等）：语义明确 → 放行
+     *  - ID 选择器：只有在高置信度白名单里才放行（#adsbygoogle 等）
+     *  - 用户订阅里的选择器同样走这里，保证不会因订阅误伤网站 UI
+     */
+    internal fun sanitizeCosmetic(raw: List<String>): List<String> = raw.filter { sel ->
+        val s = sel.trim()
+        if (s.isEmpty() || s.length > 200) return@filter false
+        // 拒绝注入字符
+        if (s.any { it in ";{}<>\"'" }) return@filter false
+        when {
+            s.startsWith("#") -> isSafeGlobalId(s.lowercase())
+            s.startsWith(".") || s.startsWith("[") -> AD_SEMANTIC.containsMatchIn(s)
+            else -> false
+        }
+    }.distinct().take(COSMETIC_LIMIT)
+
+    /**
+     * ID 放行判定。
+     * 精确 ID（#adsbygoogle）用全等；Google 广告容器 ID 带数字后缀
+     * （div-gpt-ad-1234-0 / google_ads_iframe_1234_0）必须用前缀匹配，否则白名单形同虚设，
+     * 订阅里的真实广告 ID 也全部被剔除。
+     */
+    private fun isSafeGlobalId(s: String): Boolean =
+        s in SAFE_GLOBAL_EXACT_IDS || SAFE_GLOBAL_ID_PREFIXES.any { s.startsWith(it) }
+
+    private val SAFE_GLOBAL_EXACT_IDS = setOf(
+        "#adsbygoogle", "#ad-container", "#ad-banner", "#ad-wrapper",
+        "#ad-overlay", "#adpopup", "#ad-popup"
+    )
+
+    /** 这些是 Google 广告容器的 ID 前缀，真实元素 ID 带数字后缀。 */
+    private val SAFE_GLOBAL_ID_PREFIXES = listOf(
+        "#div-gpt-ad", "#google_ads_iframe"
+    )
+
+    /**
+     * class/属性选择器必须含明确广告语义词，且按词边界匹配。
+     * 不能用裸 `ad` —— 会命中 header / shadow / content-adjacent 等正常 class。
+     */
+    private val AD_SEMANTIC = Regex(
+        "(?i)(^|[^a-z])(ads?|advert|advertisement|sponsored?|promoted?|banner|popup|popunder|" +
+            "overlay|interstitial|prebid|taboola|outbrain|mgid|zergnet|revcontent|adsbygoogle)" +
+            "([^a-z]|$)"
     )
 
     /** 生成注入用的 cosmetic CSS（隐藏通用广告位）。
