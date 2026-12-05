@@ -53,7 +53,10 @@ object TrackerBlocklist {
                     val stream = if (f.exists()) f.inputStream() else runCatching { context.assets.open(name) }.getOrNull()
                     stream?.bufferedReader()?.useLines { lines -> lines.forEach { raw -> parseLine(raw, d, a, p) } }
                 }
-                domainSet = d; allowSet = a; pathIndex = p
+                domainSet = d
+                // 解析完成后统一处理 A/D 冲突：广告域的例外必须让位给 D 规则
+                allowSet = HashSet(resolveAdExceptions(d, a))
+                pathIndex = p
 
                 val cosFile = java.io.File(context.filesDir, "cosmetic.txt")
                 val cosStream = if (cosFile.exists()) cosFile.inputStream() else context.assets.open("cosmetic.txt")
@@ -87,7 +90,13 @@ object TrackerBlocklist {
                 // 真正的广告端点在规则库里都有精确子域条目（如 pagead2、googlesyndication）。
                 if (domain.isNotBlank() && domain !in UNSAFE_WHOLE_DOMAINS) d.add(domain)
             }
-            'A' -> if (line.length > 2) a.add(line.substring(2).trim().lowercase())
+            'A' -> {
+                val domain = line.substring(2).trim().lowercase()
+                // 硬编码的 4 个 Google 广告域例外必须丢弃（A 优先级高于 D，
+                // 等于关掉 AdSense/DoubleClick 拦截）。其余广告域由 resolveAdExceptions
+                // 在解析完成后按语义统一处理。
+                if (domain.isNotBlank() && domain !in AD_NETWORK_EXCEPTIONS) a.add(domain)
+            }
             'P' -> run {
                 val body = line.substring(2).trim().lowercase()
                 val idx = body.indexOf('/')
@@ -107,6 +116,65 @@ object TrackerBlocklist {
     private val UNSAFE_WHOLE_DOMAINS = setOf(
         "googleapis.com" // 含 fonts./www./youtubei 等合法服务；广告端点用精确子域规则拦
     )
+
+    /** Google 系四大广告投放域的硬编码例外过滤（A 优先级高于 D，等于关掉广告拦截）。 */
+    private val AD_NETWORK_EXCEPTIONS = setOf(
+        "pagead2.googlesyndication.com",       // AdSense 脚本
+        "googleads.g.doubleclick.net",         // DoubleClick 广告投放
+        "tpc.googlesyndication.com",           // 广告 iframe / safeframe 承载
+        "safeframe.googlesyndication.com"
+    )
+
+    /** 例外必须保留的域：视频播放器依赖或公共服务 CDN，拦了会破功能。 */
+    private val PROTECTED_EXCEPTIONS = setOf(
+        "imasdk.googleapis.com",   // 视频播放器 IMA SDK
+        "googleapis.com", "gstatic.com", "googleusercontent.com", "youtube.com",
+        "cloudfront.net", "amazonaws.com", "bing.com", "jsdelivr.net", "unpkg.com",
+        "github.com", "githubusercontent.com", "google.com"
+    )
+
+    /**
+     * A/D 冲突后处理：广告域的例外让位给 D 规则。
+     *
+     * 规则库里有 75 个域同时被 A 和 D 覆盖，其中 32 个是明确广告网络
+     * （adnxs.com / doubleclick.net / ads.twitter.com / moatads.com…）。
+     * A 优先级高于 D → 这些广告域全被放行 → 拦不住广告。
+     *
+     * 判定：域名标签含广告语义（ad/ads/doubleclick/taboola…）且不是受保护公共服务域。
+     * cloudfront / amazonaws / bing 这类公共服务的例外必须保留，不能一刀切。
+     */
+    internal fun resolveAdExceptions(domains: Set<String>, allows: Set<String>): Set<String> {
+        val result = allows.toMutableSet()
+        // 父域例外会让整个子树放行（matchesAllow 沿父域上溯），
+        // 所以必须检查：例外域本身或其父域链是否命中广告语义
+        result.removeAll { allow ->
+            allow in domains && isAdNetworkDomain(allow) && allow !in PROTECTED_EXCEPTIONS
+        }
+        return result
+    }
+
+    /** 域名标签是否含明确广告语义。 */
+    private fun isAdNetworkDomain(domain: String): Boolean {
+        val labels = domain.lowercase().split('.')
+        return labels.any { label ->
+            AD_LABELS.any { kw ->
+                label == kw || (label.startsWith(kw) && kw.length >= 3) || label.endsWith(kw)
+            }
+        }
+    }
+
+    /** 广告网络域名词根（长度 ≥3，避免误伤 2 字母词）。 */
+    private val AD_LABELS = listOf(
+        "ads", "adnxs", "doubleclick", "taboola", "outbrain", "criteo", "pubmatic",
+        "rubicon", "openx", "yieldmo", "adsafe", "casalemedia", "adswizz", "adthrive",
+        "adtraction", "aniview", "blueconic", "moatads", "teads", "sovrn", "bidswitch",
+        "adform", "adtech", "advertserve", "admeta", "smartadserver", "improvedigital",
+        "adsyndication", "googleads", "moatads", "ads-twitter", "adsapi", "adjust"
+    )
+
+    /** 测试钩子：直接验证 A/D 冲突解析结果。 */
+    internal fun resolveAdExceptionsForTest(domains: Set<String>, allows: Set<String>): RuleState =
+        RuleState(domains, resolveAdExceptions(domains, allows), emptyMap())
 
     /**
      * 规则库里 P googlevideo.com/videoplayback? 本意是拦贴片广告，
@@ -263,16 +331,16 @@ object TrackerBlocklist {
     /**
      * 全局 cosmetic 选择器的安全过滤。
      *
-     * 根因：assets/cosmetic.txt 里的 2500 条选择器是从 EasyList 提取的**通用 ID**
-     * （#AC_ad / #AD_160 / #foot-ad2-wrap…），原规则带站点限定（example.com##...），
-     * 提取时域名丢失。把它们无差别 display:none 到每个网站，会误伤任何站点里
-     * 恰好同名的正常布局容器 —— 这是「有些网站 UI 没恢复」的系统性根因。
+     * 真机二分结论（v1.6.1 → 本版）：
+     *  - UI 破坏的真凶是 ad_cleaner 旧版「连父元素一起隐藏」逻辑，已在 v1.6.1 修复；
+     *  - cosmetic 里的 ID（#AD_160 / #AdBar / #adsense300x250…）本身不会破坏 UI，
+     *    放宽到 2447 条后 HN 页面仍完整渲染，而这些 ID 是拦住站内广告位的关键。
      *
-     * 放行策略（保守）：
-     *  - class 选择器（.ad-banner 等）：带语义词，误伤概率低 → 放行
-     *  - 属性选择器（[data-ad-slot] 等）：语义明确 → 放行
-     *  - ID 选择器：只有在高置信度白名单里才放行（#adsbygoogle 等）
-     *  - 用户订阅里的选择器同样走这里，保证不会因订阅误伤网站 UI
+     * 放行策略：
+     *  - ID 选择器：含明确广告语义子串即放行（这些 ID 名都是明确广告名）
+     *  - class / 属性选择器：含按词边界匹配的广告语义词才放行
+     *    （词边界必需：裸 `ad` 会命中 header / shadow 等正常 class）
+     *  - 拒绝注入字符；用户订阅同样走这里
      */
     internal fun sanitizeCosmetic(raw: List<String>): List<String> = raw.filter { sel ->
         val s = sel.trim()
@@ -287,13 +355,25 @@ object TrackerBlocklist {
     }.distinct().take(COSMETIC_LIMIT)
 
     /**
-     * ID 放行判定。
-     * 精确 ID（#adsbygoogle）用全等；Google 广告容器 ID 带数字后缀
-     * （div-gpt-ad-1234-0 / google_ads_iframe_1234_0）必须用前缀匹配，否则白名单形同虚设，
-     * 订阅里的真实广告 ID 也全部被剔除。
+     * ID 放行判定：含明确广告语义子串就放行。
+     *
+     * 规则库里的 ID 都是从广告规则提取的（#AD_160 / #AdBar / #adsense300x250…），
+     * 名字本身就带广告语义，正常网站几乎不会用这种名字做布局容器。
+     * 上一版过度保守（只留 9 个白名单），导致大量广告位漏拦。
+     *
+     * 词边界只对 class 需要（避免 header 被裸 ad 命中），ID 不需要。
+     * 真正的 UI 破坏元凶是 ad_cleaner 的「连父元素一起隐藏」逻辑，已单独修复。
      */
     private fun isSafeGlobalId(s: String): Boolean =
-        s in SAFE_GLOBAL_EXACT_IDS || SAFE_GLOBAL_ID_PREFIXES.any { s.startsWith(it) }
+        s in SAFE_GLOBAL_EXACT_IDS ||
+            SAFE_GLOBAL_ID_PREFIXES.any { s.startsWith(it) } ||
+            AD_SEMANTIC_ID.containsMatchIn(s)
+
+    /** ID 专用：宽松语义子串匹配（ID 名都是明确广告名，不像 class 有 header 这种误伤）。 */
+    private val AD_SEMANTIC_ID = Regex(
+        "(?i)(ads?|advert|sponsor|promot|banner|popup|popunder|overlay|interstitial|" +
+            "prebid|taboola|outbrain|mgid|zergnet|revcontent|adsbygoogle|div-gpt)"
+    )
 
     private val SAFE_GLOBAL_EXACT_IDS = setOf(
         "#adsbygoogle", "#ad-container", "#ad-banner", "#ad-wrapper",

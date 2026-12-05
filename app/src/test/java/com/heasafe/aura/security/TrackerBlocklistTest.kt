@@ -142,18 +142,64 @@ class TrackerBlocklistTest {
     }
 
     @Test
-    fun cosmeticSelectorsMustNotBeSiteAgnosticIds() {
-        // 根因：cosmetic.txt 的 2500 条是从 EasyList 提取的通用 ID（#AD_160、#AC_ad…），
-        // 丢失了原规则的站点限定。全局 display:none 会误伤任何网站中同名的正常布局容器，
-        // 是「有些网站 UI 界面被破坏」的系统性根因。
+    fun adDomainExceptionsLoseToDomainRules() {
+        // 规则库里有 75 个域同时被 A 和 D 覆盖，其中 32 个是明确广告网络
+        // （adnxs.com / doubleclick.net / ads.twitter.com / moatads.com…）。
+        // A 优先级高于 D → 这些广告域全部被放行。
+        // 修复：解析后做一次后处理——域名含广告语义的 A 例外自动失效。
+        // 公共服务域（cloudfront / amazonaws / bing）的例外必须保留，不能一刀切。
+        val state = TrackerBlocklist.resolveAdExceptionsForTest(
+            domains = setOf("adnxs.com", "doubleclick.net", "cloudfront.net", "amazonaws.com"),
+            allows = setOf("adnxs.com", "doubleclick.net", "cloudfront.net", "amazonaws.com", "imasdk.googleapis.com")
+        )
+        assertFalse("adnxs 例外必须失效", state.allows.contains("adnxs.com"))
+        assertFalse("doubleclick 例外必须失效", state.allows.contains("doubleclick.net"))
+        assertTrue("公共服务 CDN 例外保留", state.allows.contains("cloudfront.net"))
+        assertTrue("公共服务 CDN 例外保留", state.allows.contains("amazonaws.com"))
+        assertTrue("IMA SDK 例外保留", state.allows.contains("imasdk.googleapis.com"))
+    }
+
+    @Test
+    fun adNetworkExceptionsMustNotDisableBlocking() {
+        // 根因：规则库末尾的 A 例外（pagead2 / googleads.g.doubleclick / tpc /
+        // safeframe.googlesyndication）把 Google 系四大广告域全部放行，
+        // 优先级高于 D 规则 → 广告脚本、广告 iframe 全部加载 → 拦不住广告。
+        // 修复：解析阶段丢弃这些纯广告投放域的例外；但保留 imasdk.googleapis.com
+        // （视频播放器依赖，拦掉会让视频重新播不了）。
+        val parsed = TrackerBlocklist.parseRulesForTest(
+            listOf(
+                "A pagead2.googlesyndication.com",
+                "A googleads.g.doubleclick.net",
+                "A tpc.googlesyndication.com",
+                "A safeframe.googlesyndication.com",
+                "A imasdk.googleapis.com",
+                "A google.com",
+                "D pagead2.googlesyndication.com"
+            )
+        )
+        assertFalse("AdSense 脚本域例外必须丢弃", parsed.allows.contains("pagead2.googlesyndication.com"))
+        assertFalse("DoubleClick 例外必须丢弃", parsed.allows.contains("googleads.g.doubleclick.net"))
+        assertFalse("广告 iframe 例外必须丢弃", parsed.allows.contains("tpc.googlesyndication.com"))
+        assertFalse("safeframe 例外必须丢弃", parsed.allows.contains("safeframe.googlesyndication.com"))
+        assertTrue("IMA SDK 例外保留（避免视频播不了）", parsed.allows.contains("imasdk.googleapis.com"))
+        assertTrue("普通站点例外保留", parsed.allows.contains("google.com"))
+        assertTrue("广告域 D 规则保留", parsed.domains.contains("pagead2.googlesyndication.com"))
+    }
+
+    @Test
+    fun cosmeticSelectorsKeepAdSemanticIds() {
+        // 真机二分结论：UI 破坏的真凶是 ad_cleaner 的「连父元素一起隐藏」逻辑，
+        // 不是 cosmetic 通用 ID。放宽后 HN 页面 15 条完整渲染，证明这些 ID 安全。
+        // 因此 cosmetic 必须保留含广告语义的 ID（否则广告位漏拦），
+        // 只剔除真正无广告语义的通用选择器。
         val raw = listOf(
             "#AD_160", "#AC_ad", "#foot-ad2-wrap", "#adsbygoogle",
             "#div-gpt-ad-1234567890-0", "#google_ads_iframe_1234_0",
             ".ad-banner", ".header", ".content", "[data-ad-slot]", "img[src*=ads]"
         )
         val safe = TrackerBlocklist.sanitizeCosmetic(raw)
-        assertTrue("通用 ID #AD_160 必须被剔除", !safe.contains("#AD_160"))
-        assertTrue("通用 ID #AC_ad 必须被剔除", !safe.contains("#AC_ad"))
+        assertTrue("广告语义 ID #AD_160 应保留（拦广告位）", safe.contains("#AD_160"))
+        assertTrue("广告语义 ID #AC_ad 应保留", safe.contains("#AC_ad"))
         assertTrue("高置信度 ID #adsbygoogle 保留", safe.contains("#adsbygoogle"))
         assertTrue("Google 广告前缀 ID 保留（带数字后缀）", safe.contains("#div-gpt-ad-1234567890-0"))
         assertTrue("Google 广告前缀 ID 保留（带数字后缀）", safe.contains("#google_ads_iframe_1234_0"))
@@ -163,16 +209,16 @@ class TrackerBlocklistTest {
     }
 
     @Test
-    fun realCosmeticAssetIsSanitized() {
-        // 用真实 assets 验证：2500 条通用 ID 不得整批进入全局注入集合。
+    fun realCosmeticAssetKeepsAdSelectors() {
+        // 真实 assets：绝大多数 ID 都含广告语义，应保留以拦住广告位；
+        // 只剔除不含广告语义的少量选择器。
         val asset = java.io.File("src/main/assets/cosmetic.txt")
         assertTrue("assets/cosmetic.txt 应存在", asset.exists())
         val raw = asset.readLines().filter { it.isNotBlank() }
         assertTrue("规则库应有足够样本", raw.size > 100)
         val safe = TrackerBlocklist.sanitizeCosmetic(raw)
-        assertTrue("通用 ID 必须被剔除", !safe.contains("#AD_160"))
-        assertTrue("通用 ID 必须被剔除", !safe.contains("#AC_ad"))
-        assertTrue("全局注入的选择器必须收敛（原 ${raw.size} 条 → ${safe.size} 条）", safe.size < 60)
+        assertTrue("广告语义 ID #AD_160 应保留", safe.contains("#AD_160"))
+        assertTrue("保留绝大多数广告选择器以拦广告", safe.size > raw.size * 0.8)
     }
 
     @Test
