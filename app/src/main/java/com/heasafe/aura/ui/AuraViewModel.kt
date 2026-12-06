@@ -92,6 +92,11 @@ class AuraViewModel(app: Application) : AndroidViewModel(app) {
         when (result) {
             is UrlGuard.Result.Rejected -> _message.value = result.reason
             is UrlGuard.Result.Allowed -> {
+                // 网络层禁止明文（usesCleartextTraffic=false），http 站点保存了也打不开
+                if (!UrlGuard.isLoadableUrl(result.url)) {
+                    _message.value = "仅支持 HTTPS 网站，http 地址无法打开"
+                    return@launch
+                }
                 val displayTitle = title?.takeIf { it.isNotBlank() }
                     ?: result.host.removePrefix("www.").replaceFirstChar { it.uppercase() }
                 // 去重：同 host + 同 URL 已存在则不重复添加

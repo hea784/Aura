@@ -89,6 +89,8 @@ fun BrowseScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var chromeVisible by remember { mutableStateOf(true) } // 顶部工具层可见性
     var blockedCount by remember { mutableStateOf(0) } // 本页已拦截广告/跟踪数
+    // 渲染进程崩溃时递增，强制重建 SecureWebView（旧实例已摘除，不重建会永久白屏）
+    var webViewEpoch by remember { mutableStateOf(0) }
     // 设置的最新值：回调里实时读取，WebView 只建一次（用设置做 remember key 会
     // 在「为本站放行广告」时重建并销毁 WebView，而 AndroidView 不会重挂新视图 → 白屏）
     val latestSettings = rememberUpdatedState(settings)
@@ -96,7 +98,8 @@ fun BrowseScreen(
         runCatching { java.net.URI(url).host?.lowercase() }.getOrNull() ?: url
     }
 
-    val secureWebView = remember {
+    // webViewEpoch 变化（渲染进程崩溃）时才重建，正常设置变化不重建
+    val secureWebView = remember(webViewEpoch) {
         SecureWebView(
             context = context,
             securityLog = viewModel.securityLog,
@@ -113,6 +116,8 @@ fun BrowseScreen(
             strictHttps = settings.strictHttps,
             isHostAllowed = { host -> latestSettings.value.allowedHosts.contains(host) },
             onTrackerBlocked = { blockedCount++ },
+            // 渲染进程崩溃：SecureWebView 已摘除死实例，这里递增 epoch 触发 remember 重建
+            onRendererGone = { webViewEpoch++ },
             onMessage = { raw ->
                 // 解析 AuraBridge 回传的视频探测结果，仅读取元数据
                 try {
@@ -166,14 +171,18 @@ fun BrowseScreen(
     val events by viewModel.securityLog.events.collectAsStateWithLifecycle()
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // WebView 铺满
-        AndroidView(
-            factory = { secureWebView.webView.apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            } },
-            modifier = Modifier.fillMaxSize()
-        )
+        // key 必须绑定 secureWebView：渲染进程崩溃后 epoch 递增生成新实例，
+        // 只有 key 变化 AndroidView 才会重新执行 factory 挂载新 WebView（否则白屏）
+        androidx.compose.runtime.key(secureWebView) {
+            AndroidView(
+                factory = { secureWebView.webView.apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                } },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         // 顶部玻璃工具栏（悬浮，可隐藏：滚动自动收起 + 手动开关，液态玻璃弹簧动效）
         val reduceMotion = rememberReduceMotion()

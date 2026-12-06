@@ -65,6 +65,9 @@ object TrackerBlocklist {
                 // 全局 display:none 会误伤任何网站里同名的正常布局容器 → 网站 UI 被破坏。
                 // 只放行明确的广告选择器；通用 ID 不进入全局注入。
                 cosmetic = sanitizeCosmetic(raw)
+                // 62KB 的 CSS 每次进浏览页要拼两次（document-start + fallback），
+                // 2500 条过滤 + 分块 + buildString 是每次都付的开销 → 加载时算一次缓存。
+                cosmeticCssCache = cosmeticCssFor(BUILTIN_COSMETIC + cosmetic.filter { it.isNotBlank() })
                 loaded = true
             } catch (_: Exception) {
                 loaded = true
@@ -148,7 +151,10 @@ object TrackerBlocklist {
         // 父域例外会让整个子树放行（matchesAllow 沿父域上溯），
         // 所以必须检查：例外域本身或其父域链是否命中广告语义
         result.removeAll { allow ->
-            allow in domains && isAdNetworkDomain(allow) && allow !in PROTECTED_EXCEPTIONS
+            // 不要求 allow 有精确 D 规则：s0.2mdn.net / pubads.g.doubleclick.net
+            // 这类广告投放域只有 A 例外、精确 D 在父域（2mdn.net / doubleclick.net），
+            // matchesAllow 先于 matchesDomain 命中会直接放行。明确的广告语义例外一律移除。
+            isAdNetworkDomain(allow) && allow !in PROTECTED_EXCEPTIONS
         }
         return result
     }
@@ -158,7 +164,12 @@ object TrackerBlocklist {
         val labels = domain.lowercase().split('.')
         return labels.any { label ->
             AD_LABELS.any { kw ->
-                label == kw || (label.startsWith(kw) && kw.length >= 3) || label.endsWith(kw)
+                // 严格匹配：标签等于关键词，或以「关键词 + 数字/连字符」开头。
+                // 不能用 endsWith：threads / uploads / downloads 都以 ads 结尾，
+                // 会被误判成广告域，导致合法资源的 A 例外被错误移除。
+                label == kw ||
+                    (label.startsWith(kw) && kw.length >= 3 &&
+                        label.length > kw.length && (label[kw.length].isDigit() || label[kw.length] == '-'))
             }
         }
     }
@@ -402,7 +413,13 @@ object TrackerBlocklist {
      * 2500+ 选择器拼成一条时，订阅里一个坏选择器就会让全部广告位现形。
      * 按 [CHUNK] 个一组输出独立规则，坏块只影响自己。
      */
-    fun cosmeticCss(): String = cosmeticCssFor(BUILTIN_COSMETIC + cosmetic.filter { it.isNotBlank() })
+    /** 注入用的 cosmetic CSS，加载时预计算一次（订阅导入会经 reload 重算）。 */
+    @Volatile private var cosmeticCssCache: String = ""
+
+    fun cosmeticCss(): String = cosmeticCssCache.ifEmpty {
+        // 单测未加载 assets 时的兜底：只有内置规则
+        cosmeticCssFor(BUILTIN_COSMETIC)
+    }
 
     /** 分块拼装本体：抽出来便于单测在无 assets 环境下验证分块行为。 */
     internal fun cosmeticCssFor(selectors: List<String>): String {

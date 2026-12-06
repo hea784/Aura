@@ -39,7 +39,9 @@ class SecureWebView(
     private val onScroll: (scrollY: Int, oldScrollY: Int) -> Unit = { _, _ -> },
     strictHttps: Boolean = false,
     isHostAllowed: (String) -> Boolean = { false },
-    private val onTrackerBlocked: (String) -> Unit = {}
+    private val onTrackerBlocked: (String) -> Unit = {},
+    /** 渲染进程崩溃后通知上层重建 WebView（摘除已死的实例会白屏，必须重建）。 */
+    private val onRendererGone: () -> Unit = {}
 ) {
 
     /** 运行时可更新策略：改设置时原地生效，避免重建 WebView 导致白屏。 */
@@ -177,9 +179,11 @@ class SecureWebView(
                 view: WebView?,
                 detail: android.webkit.RenderProcessGoneDetail?
             ): Boolean {
-                securityLog.add(SecurityLog.Event.Type.OTHER, "渲染进程崩溃，已隔离")
-                // 返回 true 即承诺自行处理：把已死的 WebView 摘下来，避免残影与二次崩溃
+                securityLog.add(SecurityLog.Event.Type.OTHER, "渲染进程崩溃，已隔离并重建")
+                // 返回 true 即承诺自行处理：把已死的 WebView 摘下来，避免残影与二次崩溃。
+                // 关键：必须通知上层重建——只摘除不重建会永久白屏。
                 view?.let { v -> (v.parent as? ViewGroup)?.removeView(v) }
+                MainThread.run(mainHandler) { onRendererGone() }
                 return true
             }
         }

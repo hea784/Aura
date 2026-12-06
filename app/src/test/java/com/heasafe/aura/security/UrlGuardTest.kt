@@ -32,6 +32,16 @@ class UrlGuardTest {
     }
 
     @Test
+    fun httpSiteIsNotLoadableEvenThoughUrlGuardParsesIt() {
+        // 应用网络层禁止明文（usesCleartextTraffic=false），http 站点必然空白页，
+        // 添加时就要拒绝，不能保存一个打不开的站点。
+        assertTrue(UrlGuard.validate("http://example.com") is UrlGuard.Result.Allowed) // 解析层允许
+        assertFalse("http 站点不可加载", UrlGuard.isLoadableUrl("http://example.com"))
+        assertTrue("https 站点可加载", UrlGuard.isLoadableUrl("https://example.com"))
+        assertTrue("裸域名补 https 后可加载", UrlGuard.isLoadableUrl("example.com"))
+    }
+
+    @Test
     fun allowsPublicHttp() {
         val result = UrlGuard.validate("http://example.com/path")
         assertTrue(result is UrlGuard.Result.Allowed)

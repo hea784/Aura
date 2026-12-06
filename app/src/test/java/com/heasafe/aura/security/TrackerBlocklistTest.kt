@@ -158,6 +158,33 @@ class TrackerBlocklistTest {
     }
 
     @Test
+    fun adExceptionsWithoutExactDomainRuleAreAlsoRemoved() {
+        // s0.2mdn.net / pubads.g.doubleclick.net 只有 A 例外、精确 D 在父域，
+        // matchesAllow 先于 matchesDomain 命中 → 例外必须无条件移除（不能要求 allow in domains）。
+        val state = TrackerBlocklist.resolveAdExceptionsForTest(
+            domains = setOf("2mdn.net", "doubleclick.net"),
+            allows = setOf("s0.2mdn.net", "pubads.g.doubleclick.net", "imasdk.googleapis.com")
+        )
+        assertFalse("s0.2mdn.net 例外必须移除", state.allows.contains("s0.2mdn.net"))
+        assertFalse("pubads.g.doubleclick.net 例外必须移除", state.allows.contains("pubads.g.doubleclick.net"))
+        assertTrue("IMA SDK 例外保留", state.allows.contains("imasdk.googleapis.com"))
+    }
+
+    @Test
+    fun adDomainDetectionDoesNotMatchWordSuffixes() {
+        // threads / uploads / downloads 都以 ads 结尾，但不是广告域。
+        // endsWith 匹配会把它们的合法 A 例外错误移除 → 资源被拦、页面缺块。
+        val state = TrackerBlocklist.resolveAdExceptionsForTest(
+            domains = setOf("threads.net", "uploads.example.com", "downloads.google.com", "adnxs.com"),
+            allows = setOf("threads.net", "uploads.example.com", "downloads.google.com", "adnxs.com")
+        )
+        assertTrue("threads.net 例外必须保留", state.allows.contains("threads.net"))
+        assertTrue("uploads 例外必须保留", state.allows.contains("uploads.example.com"))
+        assertTrue("downloads 例外必须保留", state.allows.contains("downloads.google.com"))
+        assertFalse("真正的广告域例外必须失效", state.allows.contains("adnxs.com"))
+    }
+
+    @Test
     fun adDomainExceptionsLoseToDomainRules() {
         // 规则库里有 75 个域同时被 A 和 D 覆盖，其中 32 个是明确广告网络
         // （adnxs.com / doubleclick.net / ads.twitter.com / moatads.com…）。

@@ -29,6 +29,14 @@ object UrlGuard {
      * 加载时间从秒级劣化到十几秒（弱网下每次查询数百毫秒起）；而子资源的 SSRF
      * 风险面在主文档（已有完整 DNS 校验），子资源域名的 DNS 校验收益极低。
      */
+    /**
+     * 应用网络层（AndroidManifest usesCleartextTraffic=false + network_security_config）
+     * 禁止一切明文流量，WebView 加载 http:// 必然 ERR_CLEARTEXT_NOT_PERMITTED。
+     * 因此在添加站点时用同一判断拒绝 http，避免保存一个永远打不开的站点。
+     */
+    fun isLoadableUrl(url: String): Boolean =
+        validate(url, dnsCheck = false).let { it is Result.Allowed && it.url.startsWith("https://") }
+
     fun validate(raw: String, dnsCheck: Boolean = true): Result {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return Result.Rejected("地址为空")
