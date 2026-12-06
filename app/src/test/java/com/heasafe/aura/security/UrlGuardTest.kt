@@ -7,6 +7,24 @@ import org.junit.Test
 class UrlGuardTest {
 
     @Test
+    fun subResourceCheckSkipsDnsButStillBlocksLocalAndPrivateIp() {
+        // 页面加载慢的根因：shouldInterceptRequest 对每个子资源 host 做同步 DNS。
+        // dnsCheck=false（子资源路径）必须：放行公网域名（不做 DNS）、
+        // 仍拒绝 localhost 与私有 IP 字面量。
+        val public = UrlGuard.validate("https://cdn.example-cdn.net/asset.js", dnsCheck = false)
+        assertTrue("公网域名子资源应放行", public is UrlGuard.Result.Allowed)
+
+        val localhost = UrlGuard.validate("http://localhost:8080/x.js", dnsCheck = false)
+        assertTrue("localhost 子资源仍应拒绝", localhost is UrlGuard.Result.Rejected)
+
+        val privateIp = UrlGuard.validate("http://192.168.1.1/x.js", dnsCheck = false)
+        assertTrue("私有 IP 子资源仍应拒绝", privateIp is UrlGuard.Result.Rejected)
+
+        val loopback = UrlGuard.validate("http://127.0.0.1/x.js", dnsCheck = false)
+        assertTrue("环回子资源仍应拒绝", loopback is UrlGuard.Result.Rejected)
+    }
+
+    @Test
     fun allowsPublicHttps() {
         val result = UrlGuard.validate("https://example.com")
         assertTrue(result is UrlGuard.Result.Allowed)

@@ -34,11 +34,11 @@ object TrackerBlocklist {
     /** 第三方广告域名启发式：路径看不出来时靠域名特征兜底（仅第三方资源）。 */
     private val AD_HOST_MARKERS = listOf(
         "googlesyndication", "googleadservices", "doubleclick", "adservice",
-        "adnxs", "adsrvr", "criteo", "taboola", "outbrain", "revcontent",
-        "mgid", "propellerads", "popads", "adsterra", "media.net", "smartadserver",
-        "rubiconproject", "pubmatic", "openx", "yieldmo", "sharethrough",
-        "amazon-adsystem", "moatads", "adcolony", "unityads", "applovin",
-        "inmobi", "vungle", "chartboost", "ironsrc", "supersonicads"
+        "2mdn", "googletagservices", "adnxs", "adsrvr", "criteo", "taboola",
+        "outbrain", "revcontent", "mgid", "propellerads", "popads", "adsterra",
+        "smartadserver", "rubiconproject", "pubmatic", "openx", "yieldmo",
+        "sharethrough", "amazon-adsystem", "moatads", "adcolony", "unityads",
+        "applovin", "inmobi", "vungle", "chartboost", "ironsrc", "supersonicads"
     )
 
     fun load(context: Context) {
@@ -165,11 +165,12 @@ object TrackerBlocklist {
 
     /** 广告网络域名词根（长度 ≥3，避免误伤 2 字母词）。 */
     private val AD_LABELS = listOf(
-        "ads", "adnxs", "doubleclick", "taboola", "outbrain", "criteo", "pubmatic",
-        "rubicon", "openx", "yieldmo", "adsafe", "casalemedia", "adswizz", "adthrive",
-        "adtraction", "aniview", "blueconic", "moatads", "teads", "sovrn", "bidswitch",
-        "adform", "adtech", "advertserve", "admeta", "smartadserver", "improvedigital",
-        "adsyndication", "googleads", "moatads", "ads-twitter", "adsapi", "adjust"
+        "ads", "adnxs", "doubleclick", "2mdn", "googletagservices", "googleadservices",
+        "taboola", "outbrain", "criteo", "pubmatic", "rubicon", "openx", "yieldmo",
+        "adsafe", "casalemedia", "adswizz", "adthrive", "adtraction", "aniview",
+        "blueconic", "moatads", "teads", "sovrn", "bidswitch", "adform", "adtech",
+        "advertserve", "admeta", "smartadserver", "improvedigital", "adsyndication",
+        "googleads", "ads-twitter", "adsapi", "adjust"
     )
 
     /** 测试钩子：直接验证 A/D 冲突解析结果。 */

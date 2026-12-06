@@ -22,7 +22,14 @@ object UrlGuard {
         data class Rejected(val reason: String) : Result()
     }
 
-    fun validate(raw: String): Result {
+    /**
+     * [dnsCheck] = true（主文档导航）：对域名做真实 DNS 解析判定内网地址，防 SSRF。
+     * false（子资源）：跳过 DNS，只做字符串级判定（localhost / IP 字面量段 / 同形字）。
+     * 原因：一个网页有几十上百个子资源、几十个新 host，每个都同步 DNS 会让页面
+     * 加载时间从秒级劣化到十几秒（弱网下每次查询数百毫秒起）；而子资源的 SSRF
+     * 风险面在主文档（已有完整 DNS 校验），子资源域名的 DNS 校验收益极低。
+     */
+    fun validate(raw: String, dnsCheck: Boolean = true): Result {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return Result.Rejected("地址为空")
         if (trimmed.length > MAX_URL_LENGTH) return Result.Rejected("地址过长")
@@ -71,7 +78,7 @@ object UrlGuard {
             return Result.Rejected("主机名包含非法字符")
         }
 
-        if (isBlockedHost(normalizedHost)) {
+        if (isBlockedHost(normalizedHost, dnsCheck)) {
             return Result.Rejected("出于安全考虑，禁止访问本地或内网地址：$normalizedHost")
         }
 
@@ -99,13 +106,34 @@ object UrlGuard {
      */
     private val hostVerdict = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Boolean>>()
 
-    fun isBlockedHost(hostInput: String): Boolean {
+    fun isBlockedHost(hostInput: String, dnsCheck: Boolean = true): Boolean {
         val host = hostInput.trim().trimEnd('.').lowercase(Locale.ROOT)
+        // 跳过 DNS 的快速路径（子资源）：只做零成本的字符串级判定
+        if (!dnsCheck) return isBlockedHostFast(host)
         val now = System.currentTimeMillis()
         hostVerdict[host]?.let { (t, v) -> if (now - t < 30_000) return v }
         val v = computeBlocked(host)
         hostVerdict[host] = now to v
         return v
+    }
+
+    /**
+     * 无 DNS 的字符串级判定（子资源用）：localhost / 本地协议字面量 / 非标准 IP 字面量。
+     * 标准 IP 字面量在 isSuspiciousIpLiteral 拒绝非标准形式后，
+     * 用纯解析（InetAddress.getByName 对 IP 字面量不触发网络）判定私有段。
+     */
+    private fun isBlockedHostFast(host: String): Boolean {
+        if (host.isEmpty()) return true
+        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true
+        if (host == "localhost.localdomain") return true
+        if (isSuspiciousIpLiteral(host)) return true
+        // 纯数字/冒号形式 = IP 字面量，getByName 是零网络解析
+        val looksLikeIp = host.all { it.isDigit() || it == '.' } || host.contains(':')
+        if (looksLikeIp) {
+            val asAddress = try { InetAddress.getByName(host) } catch (e: Exception) { null }
+            if (asAddress != null && isUnsafeAddress(asAddress)) return true
+        }
+        return false
     }
 
     private fun computeBlocked(host: String): Boolean {

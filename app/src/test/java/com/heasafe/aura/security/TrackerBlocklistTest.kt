@@ -142,6 +142,22 @@ class TrackerBlocklistTest {
     }
 
     @Test
+    fun doubleClickCdnAndTagServicesAreBlocked() {
+        // 漏网场景：s0.2mdn.net（DoubleClick 素材 CDN）只有 A 例外没有 D 规则，
+        // googletagservices.com 无任何规则。例外失效 + 启发式词表补齐后应拦住。
+        assertNotNull(
+            TrackerBlocklist.shouldBlock("https://s0.2mdn.net/879366/logo.gif", siteHost = "example.com")
+        )
+        assertNotNull(
+            TrackerBlocklist.shouldBlock("https://www.googletagservices.com/tag/js/gpt.js", siteHost = "example.com")
+        )
+        // media.net 词条已清理，不应再误伤同形正常域
+        assertNull(
+            TrackerBlocklist.shouldBlock("https://static.media.netflix.com/x.js", siteHost = "netflix.com")
+        )
+    }
+
+    @Test
     fun adDomainExceptionsLoseToDomainRules() {
         // 规则库里有 75 个域同时被 A 和 D 覆盖，其中 32 个是明确广告网络
         // （adnxs.com / doubleclick.net / ads.twitter.com / moatads.com…）。

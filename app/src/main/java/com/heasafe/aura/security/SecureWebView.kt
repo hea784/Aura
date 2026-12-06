@@ -123,7 +123,9 @@ class SecureWebView(
                 val host = runCatching { java.net.URI(url).host }.getOrNull()
                 // 按站放行：用户在本站关闭拦截时，跳过规则（仍保留 scheme/本地地址硬闸门）
                 val siteAllowed = host != null && isHostAllowed(host.lowercase())
-                val verdict = UrlGuard.validate(url)
+                // 子资源用无 DNS 快速校验（dnsCheck=false）：几十个新 host 各做一次同步
+                // DNS 会把页面加载拖慢到十几秒；SSRF 风险面在主文档（已有完整校验）
+                val verdict = UrlGuard.validate(url, dnsCheck = false)
                 if (verdict is UrlGuard.Result.Rejected) {
                     MainThread.run(mainHandler) {
                         securityLog.add(SecurityLog.Event.Type.BLOCKED_URL, "拦截子资源: ${verdict.reason}")
